@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { FieldWrapper, Input } from "@/components/ui/Field";
 import { useAuth } from "@/context/AuthContext";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import { defaultPanelFor } from "@/lib/panel";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -25,11 +25,10 @@ export function LoginPage() {
     try {
       await login(email.trim(), password);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not sign in. Please try again.",
-      );
+      // A wrong password and an unknown email get the same 401 message
+      // from the backend; a 400 carries its field messages ("Invalid
+      // Email") in `errors`, which apiErrorMessage shows.
+      setError(apiErrorMessage(err, "Could not sign in. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -52,7 +51,7 @@ export function LoginPage() {
 
         <div className="rounded-2xl bg-white p-6 shadow-xl sm:p-8">
           <h2 className="font-heading text-lg font-semibold text-primary">
-            Sign in test bro 3
+            Sign in
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             Enter your account email and password.
