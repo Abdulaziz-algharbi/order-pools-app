@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiErrorMessage, request } from "@/lib/http";
 
 const API = "http://api.test/api/v1";
@@ -241,6 +241,35 @@ describe("request() — silent refresh on 401", () => {
     expect(onExpired).toHaveBeenCalledTimes(1);
   });
 
+  // The backend answers 409 when another tab refreshed this same session
+  // a moment ago: the session is kept and the shared cookie jar already
+  // has the new cookies, so this tab carries on instead of signing out.
+  it("treats a 409 from refresh (another tab just refreshed) as refreshed: retries, no sign-out", async () => {
+    const onExpired = vi.fn();
+    window.addEventListener("order-pool:session-expired", onExpired);
+    let meCalls = 0;
+    server.use(
+      http.get(`${API}/auth/me`, () => {
+        meCalls += 1;
+        return meCalls === 1
+          ? HttpResponse.json({ message: "expired" }, { status: 401 })
+          : HttpResponse.json({ user: { _id: "u1" } });
+      }),
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json(
+          { message: "This session was just refreshed by another request" },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    const res = await request<{ user: { _id: string } }>("/auth/me");
+    window.removeEventListener("order-pool:session-expired", onExpired);
+
+    expect(res.user._id).toBe("u1");
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
   it("does not attempt a refresh for auth: false requests", async () => {
     const refresh = vi.fn(() => HttpResponse.json({ message: "Token refreshed" }));
     const onExpired = vi.fn();
@@ -298,5 +327,91 @@ describe("apiErrorMessage", () => {
 
   it("uses the fallback for anything that isn't an API error", () => {
     expect(apiErrorMessage(new TypeError("network"), "fallback")).toBe("fallback");
+  });
+});
+
+// A refresh token works once and every tab sends the same cookie, so tabs
+// must take turns: each tab is its own copy of this module, and only the
+// browser's Web Locks are shared between them.
+describe("request() — tabs take turns refreshing (Web Locks)", () => {
+  // A stand-in for navigator.locks: runs one holder of a name at a time.
+  function fakeLockManager() {
+    const requested: string[] = [];
+    let queue: Promise<unknown> = Promise.resolve();
+    return {
+      requested,
+      request<T>(name: string, fn: () => Promise<T>): Promise<T> {
+        requested.push(name);
+        const run = queue.then(fn);
+        queue = run.catch(() => undefined);
+        return run;
+      },
+    };
+  }
+
+  let locks: ReturnType<typeof fakeLockManager>;
+  beforeEach(() => {
+    locks = fakeLockManager();
+    Object.defineProperty(navigator, "locks", {
+      value: locks,
+      configurable: true,
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "locks");
+  });
+
+  // Each call is a new tab: a fresh copy of the module, with its own
+  // "one refresh at a time" promise.
+  async function openTab() {
+    vi.resetModules();
+    return import("@/lib/http");
+  }
+
+  it("refreshes inside the order-pool:refresh lock", async () => {
+    let meCalls = 0;
+    server.use(
+      http.get(`${API}/auth/me`, () => {
+        meCalls += 1;
+        return meCalls === 1
+          ? HttpResponse.json({ message: "expired" }, { status: 401 })
+          : HttpResponse.json({ user: { _id: "u1" } });
+      }),
+      http.post(`${API}/auth/refresh`, () => HttpResponse.json({ message: "Token refreshed" })),
+    );
+    const tab = await openTab();
+
+    await tab.request("/auth/me");
+
+    expect(locks.requested).toEqual(["order-pool:refresh"]);
+  });
+
+  it("never lets two tabs refresh at the same time", async () => {
+    const tabA = await openTab();
+    const tabB = await openTab();
+    let meCalls = 0;
+    let refreshing = 0;
+    let mostAtOnce = 0;
+    server.use(
+      // Both tabs' first call finds the access token expired.
+      http.get(`${API}/auth/me`, () => {
+        meCalls += 1;
+        return meCalls <= 2
+          ? HttpResponse.json({ message: "expired" }, { status: 401 })
+          : HttpResponse.json({ user: { _id: "u1" } });
+      }),
+      http.post(`${API}/auth/refresh`, async () => {
+        refreshing += 1;
+        mostAtOnce = Math.max(mostAtOnce, refreshing);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        refreshing -= 1;
+        return HttpResponse.json({ message: "Token refreshed" });
+      }),
+    );
+
+    await Promise.all([tabA.request("/auth/me"), tabB.request("/auth/me")]);
+
+    expect(locks.requested).toHaveLength(2);
+    expect(mostAtOnce).toBe(1);
   });
 });

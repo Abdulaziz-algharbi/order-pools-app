@@ -19,7 +19,8 @@
  *
  * Handles transparently retrying once after a silent refresh on a 401
  * (concurrent 401s share one in-flight refresh rather than each racing
- * the refresh endpoint separately).
+ * the refresh endpoint separately, and tabs take turns through a Web
+ * Lock; see refreshSession).
  */
 import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 
@@ -72,16 +73,31 @@ interface RequestOptions {
 
 let refreshPromise: Promise<boolean> | null = null;
 
+// Runs `fn` while holding a lock that every tab of this site shares (Web
+// Locks API). A refresh token works once, and all tabs send the same
+// cookie: two tabs refreshing at the same moment would make one of them
+// lose. With the lock the second tab waits, then refreshes with the new
+// cookie the first one just received. Where Web Locks is missing (very
+// old browsers, the jsdom test environment) `fn` simply runs.
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? locks.request("order-pool:refresh", fn) : fn();
+}
+
 // Refreshes the session at most once for any number of concurrent 401s —
 // every caller awaits the same in-flight attempt instead of each racing
 // the refresh endpoint separately. No request/response body involved —
 // the refresh token is the httpOnly cookie the browser already sent.
+//
+// A 409 means another tab refreshed this same session a moment ago (the
+// backend keeps the session and leaves the cookies alone): the new
+// cookies are already in the shared jar, so it counts as refreshed and
+// the original request is retried instead of signing the user out.
 async function refreshSession(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = client
-      .post("/auth/refresh")
+    refreshPromise = withRefreshLock(() => client.post("/auth/refresh"))
       .then(() => true)
-      .catch(() => false)
+      .catch((error: unknown) => axios.isAxiosError(error) && error.response?.status === 409)
       .finally(() => {
         refreshPromise = null;
       });
