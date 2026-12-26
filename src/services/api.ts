@@ -30,7 +30,6 @@ import type {
   ProductOffer,
   ProductOfferStatus,
   ProductOfferUnit,
-  SupplierPaymentStatus,
   SupplierPayout,
   SupplierPayoutStatus,
   SupplierRemoveRequest,
@@ -286,8 +285,6 @@ export async function createPool(input: CreatePoolInput): Promise<Pool> {
 export interface UpdatePoolInput {
   startDate?: string;
   endDate?: string;
-  status?: PoolStatus;
-  supplierPaymentStatus?: SupplierPaymentStatus;
 }
 
 export async function updatePool(id: string, patch: UpdatePoolInput): Promise<Pool> {
