@@ -1,20 +1,23 @@
 import { useNavigate } from "react-router-dom";
 import { useFetch } from "@/hooks/useFetch";
-import { listPayouts, listPools } from "@/services/api";
+import { usePagedList } from "@/hooks/usePagedList";
+import { listPayouts, listPoolsPage } from "@/services/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { formatOmrAmount } from "@/lib/pool-pricing";
 import type { Pool } from "@/types/domain";
 
+const PAGE_SIZE = 20;
+
 export function SupplierPoolHistoryPage() {
   const navigate = useNavigate();
 
-  const { data: pools, isLoading, error, refetch } = useFetch(
-    () => listPools({ status: ["COMPLETED", "CANCELLED"] }),
-    [],
+  const { items: pools, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
+    listPoolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
   );
 
   // What the supplier is paid for each pool: the offer's whole price, as a
@@ -23,8 +26,6 @@ export function SupplierPoolHistoryPage() {
   // business. If payouts can't be loaded, only this column goes blank.
   const { data: payouts } = useFetch(() => listPayouts(), []);
   const payoutByPool = new Map((payouts ?? []).map((payout) => [payout.pool_ref, payout]));
-
-  const sorted = [...(pools ?? [])].sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime());
 
   const columns: Column<Pool>[] = [
     {
@@ -69,16 +70,19 @@ export function SupplierPoolHistoryPage() {
       {error ? (
         <ErrorState onRetry={refetch} />
       ) : (
-        <DataTable
-          columns={columns}
-          data={sorted}
-          rowKey={(p) => p._id}
-          isLoading={isLoading}
-          emptyTitle="No pool history yet"
-          emptyDescription="Pools that have completed will appear here."
-          renderMobileTitle={(p) => p.productName}
-          onRowClick={(p) => navigate(`/supplier/pools/${p._id}`)}
-        />
+        <>
+          <DataTable
+            columns={columns}
+            data={pools}
+            rowKey={(p) => p._id}
+            isLoading={isLoading}
+            emptyTitle="No pool history yet"
+            emptyDescription="Pools that have completed will appear here."
+            renderMobileTitle={(p) => p.productName}
+            onRowClick={(p) => navigate(`/supplier/pools/${p._id}`)}
+          />
+          <Pagination page={page} pageCount={pageCount} onPageChange={goToPage} />
+        </>
       )}
     </div>
   );

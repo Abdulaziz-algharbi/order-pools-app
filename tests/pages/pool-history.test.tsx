@@ -3,12 +3,12 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminPoolHistoryPage } from "@/pages/admin/AdminPoolHistoryPage";
 import { SupplierPoolHistoryPage } from "@/pages/supplier/SupplierPoolHistoryPage";
-import { listPayouts, listPools } from "@/services/api";
+import { listPayouts, listPoolsPage } from "@/services/api";
 import type { SupplierPayout } from "@/types/domain";
 import { makePool } from "../fixtures/pools";
 
-vi.mock("@/services/api", () => ({ listPools: vi.fn(), listPayouts: vi.fn() }));
-const mockedListPools = vi.mocked(listPools);
+vi.mock("@/services/api", () => ({ listPoolsPage: vi.fn(), listPayouts: vi.fn() }));
+const mockedPools = vi.mocked(listPoolsPage);
 const mockedListPayouts = vi.mocked(listPayouts);
 
 // Leftover scenario (order-pools-backend/docs/pricing-model-plan.md): 100
@@ -46,7 +46,7 @@ function renderPage(Page: () => React.JSX.Element) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockedListPools.mockResolvedValue([completed, cancelled]);
+  mockedPools.mockResolvedValue({ items: [completed, cancelled], total: 2, page: 1, pageCount: 1 });
   mockedListPayouts.mockResolvedValue([payout]);
 });
 

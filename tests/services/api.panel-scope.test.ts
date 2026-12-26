@@ -35,9 +35,9 @@ describe("services/api — panel scoping (?as=)", () => {
     await listNotifications();
     await getPool("p1");
 
-    expect(mockedRequest).toHaveBeenCalledWith("/pools", { query: { as: role } });
-    expect(mockedRequest).toHaveBeenCalledWith("/deliveries", { query: { as: role } });
-    expect(mockedRequest).toHaveBeenCalledWith("/notifications", { query: { as: role } });
+    expect(mockedRequest).toHaveBeenCalledWith("/pools", { query: { as: role, page: 1, limit: 100 } });
+    expect(mockedRequest).toHaveBeenCalledWith("/deliveries", { query: { as: role, page: 1, limit: 100 } });
+    expect(mockedRequest).toHaveBeenCalledWith("/notifications", { query: { as: role, page: 1, limit: 100 } });
     expect(mockedRequest).toHaveBeenCalledWith("/pools/p1", { query: { as: role } });
   });
 
@@ -64,6 +64,6 @@ describe("services/api — panel scoping (?as=)", () => {
 
     await listPools();
 
-    expect(mockedRequest).toHaveBeenCalledWith("/pools", { query: {} });
+    expect(mockedRequest).toHaveBeenCalledWith("/pools", { query: { page: 1, limit: 100 } });
   });
 });

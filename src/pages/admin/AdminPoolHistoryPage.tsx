@@ -1,19 +1,21 @@
 import { useNavigate } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
-import { listPools } from "@/services/api";
+import { usePagedList } from "@/hooks/usePagedList";
+import { listPoolsPage } from "@/services/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { formatOmrAmount, poolAmount } from "@/lib/pool-pricing";
 import type { Pool } from "@/types/domain";
 
+const PAGE_SIZE = 20;
+
 export function AdminPoolHistoryPage() {
   const navigate = useNavigate();
-  const { data: pools, isLoading, error, refetch } = useFetch(
-    () => listPools({ status: ["COMPLETED", "CANCELLED"] }),
-    [],
+  const { items: pools, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
+    listPoolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
   );
 
   const columns: Column<Pool>[] = [
@@ -48,15 +50,18 @@ export function AdminPoolHistoryPage() {
       {error ? (
         <ErrorState onRetry={refetch} />
       ) : (
-        <DataTable
-          columns={columns}
-          data={pools ?? []}
-          rowKey={(p) => p._id}
-          isLoading={isLoading}
-          emptyTitle="No historical pools yet"
-          renderMobileTitle={(p) => p.productName}
-          onRowClick={(p) => navigate(`/admin/pools/${p._id}`)}
-        />
+        <>
+          <DataTable
+            columns={columns}
+            data={pools}
+            rowKey={(p) => p._id}
+            isLoading={isLoading}
+            emptyTitle="No historical pools yet"
+            renderMobileTitle={(p) => p.productName}
+            onRowClick={(p) => navigate(`/admin/pools/${p._id}`)}
+          />
+          <Pagination page={page} pageCount={pageCount} onPageChange={goToPage} />
+        </>
       )}
     </div>
   );

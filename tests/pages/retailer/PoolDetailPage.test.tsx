@@ -164,6 +164,15 @@ describe("PoolDetailPage — choosing how much to join", () => {
     vi.unstubAllGlobals();
   });
 
+  // The backend lists newest first; a second address must not quietly
+  // become where the goods go.
+  it("starts from the first address the retailer added, not the latest", async () => {
+    mockedApi.listMyAddresses.mockResolvedValue([{ ...address, _id: "addr-2", city: "Seeb" }, address] as never);
+    const dialog = await openJoin({ currentQuantity: 100, minimumContribution: 25, minimumContributionPrice: 300 });
+
+    expect(await within(dialog).findByRole("combobox")).toHaveValue("addr-1");
+  });
+
   // Lots of 2 in a pool of 500: no list to scroll, just a number of lots.
   it("refuses a typed number of lots out of range, and can't continue with it", async () => {
     const dialog = await openJoin({ currentQuantity: 500, minimumContribution: 2, minimumContributionPrice: 10 });

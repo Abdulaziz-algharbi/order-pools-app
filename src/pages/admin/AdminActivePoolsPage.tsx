@@ -1,17 +1,22 @@
 import { useNavigate } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
-import { listPools } from "@/services/api";
+import { usePagedList } from "@/hooks/usePagedList";
+import { listPoolsPage } from "@/services/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { formatDate, formatNumber, poolProgress, poolQuantities } from "@/lib/utils";
 import type { Pool } from "@/types/domain";
 
+const PAGE_SIZE = 20;
+
 export function AdminActivePoolsPage() {
   const navigate = useNavigate();
-  const { data: pools, isLoading, error, refetch } = useFetch(() => listPools({ status: "OPEN" }), []);
+  const { items: pools, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
+    listPoolsPage({ status: "OPEN" }, n, PAGE_SIZE),
+  );
 
   const columns: Column<Pool>[] = [
     {
@@ -52,15 +57,18 @@ export function AdminActivePoolsPage() {
       {error ? (
         <ErrorState onRetry={refetch} />
       ) : (
-        <DataTable
-          columns={columns}
-          data={pools ?? []}
-          rowKey={(p) => p._id}
-          isLoading={isLoading}
-          emptyTitle="No active pools"
-          renderMobileTitle={(p) => p.productName}
-          onRowClick={(p) => navigate(`/admin/pools/${p._id}`)}
-        />
+        <>
+          <DataTable
+            columns={columns}
+            data={pools}
+            rowKey={(p) => p._id}
+            isLoading={isLoading}
+            emptyTitle="No active pools"
+            renderMobileTitle={(p) => p.productName}
+            onRowClick={(p) => navigate(`/admin/pools/${p._id}`)}
+          />
+          <Pagination page={page} pageCount={pageCount} onPageChange={goToPage} />
+        </>
       )}
     </div>
   );

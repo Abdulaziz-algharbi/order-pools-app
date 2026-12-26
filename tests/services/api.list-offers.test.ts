@@ -18,22 +18,22 @@ describe("listOffers", () => {
     await listOffers({ status: ["PENDING", "NEGOTIATION"] });
 
     expect(mockedRequest).toHaveBeenCalledWith("/offers", {
-      query: { status: "PENDING,NEGOTIATION" },
+      query: { status: "PENDING,NEGOTIATION", page: 1, limit: 100 },
     });
   });
 
   it("accepts a single status", async () => {
     await listOffers({ status: "APPROVED" });
 
-    expect(mockedRequest).toHaveBeenCalledWith("/offers", { query: { status: "APPROVED" } });
+    expect(mockedRequest).toHaveBeenCalledWith("/offers", { query: { status: "APPROVED", page: 1, limit: 100 } });
   });
 
   it("sends no filter when none is given", async () => {
     await listOffers();
     await listOffers({ status: [] });
 
-    expect(mockedRequest).toHaveBeenNthCalledWith(1, "/offers", undefined);
-    expect(mockedRequest).toHaveBeenNthCalledWith(2, "/offers", undefined);
+    expect(mockedRequest).toHaveBeenNthCalledWith(1, "/offers", { query: { page: 1, limit: 100 } });
+    expect(mockedRequest).toHaveBeenNthCalledWith(2, "/offers", { query: { page: 1, limit: 100 } });
   });
 
   // Newest first is the backend's order; re-sorting here would only hide a

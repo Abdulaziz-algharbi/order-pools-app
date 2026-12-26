@@ -56,6 +56,49 @@ interface Envelope<T> {
   limit?: number;
 }
 
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageCount: number;
+}
+
+type Query = NonNullable<Parameters<typeof request>[1]>["query"];
+
+// The most the backend puts on one page (its MAX_PAGE_SIZE).
+const MAX_PAGE_SIZE = 100;
+
+// Every list endpoint answers one page, newest first. `page` starts at 1;
+// the backend caps `limit`, so pages are counted by what it applied.
+async function getPage<T>(path: string, query: Query, page: number, limit: number): Promise<Paged<T>> {
+  const res = await request<Envelope<T[]>>(path, { query: { ...query, page, limit } });
+  const total = res.total ?? res.data.length;
+  return {
+    items: res.data,
+    total,
+    page: res.page ?? page,
+    pageCount: Math.max(1, Math.ceil(total / (res.limit ?? limit))),
+  };
+}
+
+// The whole list, page by page, for a screen that needs all of it (to
+// count, or to look items up by id). A list a user scrolls through should
+// use getPage instead. An item added meanwhile pushes the rest one place
+// down, so the same one can come back on two pages: kept once.
+async function getAll<T extends { _id: string }>(path: string, query?: Query): Promise<T[]> {
+  const first = await getPage<T>(path, query, 1, MAX_PAGE_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: first.pageCount - 1 }, (_, i) => getPage<T>(path, query, i + 2, MAX_PAGE_SIZE)),
+  );
+  const items = [first, ...rest].flatMap((p) => p.items);
+  return [...new Map(items.map((item) => [item._id, item])).values()];
+}
+
+function statusQuery(status?: string | string[]): { status?: string } {
+  const statuses = status === undefined ? [] : [status].flat();
+  return statuses.length > 0 ? { status: statuses.join(",") } : {};
+}
+
 // ---------------------------------------------------------------------------
 // Auth
 // ---------------------------------------------------------------------------
@@ -153,8 +196,7 @@ export interface CreateAddressInput {
 }
 
 export async function listMyAddresses(): Promise<Address[]> {
-  const res = await request<Envelope<Address[]>>("/addresses");
-  return res.data;
+  return getAll<Address>("/addresses");
 }
 
 export async function createAddress(input: CreateAddressInput): Promise<Address> {
@@ -192,17 +234,25 @@ export interface PoolFilter {
   status?: PoolStatus | PoolStatus[];
 }
 
-// The backend doesn't take a status query param (visibility is role-scoped
-// server-side, but status filtering within what's visible is left to the
-// caller) — filtered client-side over whatever the caller is allowed to see.
+// Newest first; the backend filters within what the caller may see.
 export async function listPools(filter?: PoolFilter): Promise<Pool[]> {
-  const res = await request<Envelope<Pool[]>>("/pools", { query: panelScope() });
-  const pools = [...res.data].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  return getAll<Pool>("/pools", { ...panelScope(), ...statusQuery(filter?.status) });
+}
+
+export interface PoolPageFilter extends PoolFilter {
+  /** Part of the product or supplier name, in any case. */
+  search?: string;
+}
+
+// One page of pools, for the lists people browse. `limit` is at most 100.
+export async function listPoolsPage(filter: PoolPageFilter, page: number, limit: number): Promise<Paged<Pool>> {
+  const search = filter.search?.trim();
+  return getPage<Pool>(
+    "/pools",
+    { ...panelScope(), ...statusQuery(filter.status), ...(search ? { search } : {}) },
+    page,
+    limit,
   );
-  if (!filter?.status) return pools;
-  const statuses = Array.isArray(filter.status) ? filter.status : [filter.status];
-  return pools.filter((p) => statuses.includes(p.status));
 }
 
 export async function getPool(id: string): Promise<Pool> {
@@ -275,16 +325,12 @@ export async function cancelPool(
 // ---------------------------------------------------------------------------
 
 export async function listPoolParticipants(poolId: string): Promise<PoolParticipant[]> {
-  const res = await request<Envelope<PoolParticipant[]>>("/participants", {
-    query: { pool_ref: poolId },
-  });
-  return res.data;
+  return getAll<PoolParticipant>("/participants", { pool_ref: poolId });
 }
 
 // A retailer's own participation records across every pool they've joined.
 export async function listMyParticipants(): Promise<PoolParticipant[]> {
-  const res = await request<Envelope<PoolParticipant[]>>("/participants");
-  return res.data;
+  return getAll<PoolParticipant>("/participants");
 }
 
 export interface JoinPoolInput {
@@ -324,8 +370,7 @@ export async function getPayment(id: string): Promise<Payment> {
 // ADMIN sees every payment platform-wide (AdminPaymentsPage uses the same
 // call under the listPayments alias below for that reason).
 export async function listMyPayments(): Promise<Payment[]> {
-  const res = await request<Envelope<Payment[]>>("/payments");
-  return res.data;
+  return getAll<Payment>("/payments");
 }
 
 export const listPayments = listMyPayments;
@@ -363,8 +408,7 @@ export async function confirmRefund(id: string): Promise<Payment> {
 // ---------------------------------------------------------------------------
 
 export async function listDeliveries(): Promise<Delivery[]> {
-  const res = await request<Envelope<Delivery[]>>("/deliveries", { query: panelScope() });
-  return res.data;
+  return getAll<Delivery>("/deliveries", panelScope());
 }
 
 export async function getDeliveryForPool(poolId: string): Promise<Delivery | undefined> {
@@ -399,19 +443,7 @@ export interface OfferFilter {
 // Filtered and sorted (newest first) by the backend, so the admin's review
 // queue and history don't each download every offer ever made.
 export async function listOffers(filter?: OfferFilter): Promise<ProductOffer[]> {
-  const statuses = filter?.status === undefined ? [] : [filter.status].flat();
-  const res = await request<Envelope<ProductOffer[]>>(
-    "/offers",
-    statuses.length > 0 ? { query: { status: statuses.join(",") } } : undefined,
-  );
-  return res.data;
-}
-
-export interface Paged<T> {
-  items: T[];
-  total: number;
-  page: number;
-  pageCount: number;
+  return getAll<ProductOffer>("/offers", statusQuery(filter?.status));
 }
 
 // One page of offers, newest first, for a list that grows without bound
@@ -421,18 +453,7 @@ export async function listOffersPage(
   page: number,
   limit: number,
 ): Promise<Paged<ProductOffer>> {
-  const statuses = filter.status === undefined ? [] : [filter.status].flat();
-  const res = await request<Envelope<ProductOffer[]>>("/offers", {
-    query: { ...(statuses.length > 0 ? { status: statuses.join(",") } : {}), page, limit },
-  });
-  const total = res.total ?? res.data.length;
-  const pageLimit = res.limit ?? limit;
-  return {
-    items: res.data,
-    total,
-    page: res.page ?? page,
-    pageCount: Math.max(1, Math.ceil(total / pageLimit)),
-  };
+  return getPage<ProductOffer>("/offers", statusQuery(filter.status), page, limit);
 }
 
 export async function getOffer(id: string): Promise<ProductOffer> {
@@ -522,10 +543,10 @@ export interface ComplaintFilter {
 }
 
 export async function listComplaints(filter?: ComplaintFilter): Promise<Complaint[]> {
-  const res = await request<Envelope<Complaint[]>>("/complaints");
-  if (!filter?.status) return res.data;
+  const all = await getAll<Complaint>("/complaints");
+  if (!filter?.status) return all;
   const statuses = Array.isArray(filter.status) ? filter.status : [filter.status];
-  return res.data.filter((c) => statuses.includes(c.status));
+  return all.filter((c) => statuses.includes(c.status));
 }
 
 export interface CreateComplaintInput {
@@ -566,10 +587,8 @@ export async function respondToComplaint(
 // their own entry. Also scoped to the current panel (panelScope): each
 // panel shows its own notifications plus panel-agnostic ones.
 export async function listNotifications(): Promise<AppNotification[]> {
-  const res = await request<Envelope<AppNotification[]>>("/notifications", {
-    query: panelScope(),
-  });
-  return [...res.data].sort(
+  const all = await getAll<AppNotification>("/notifications", panelScope());
+  return [...all].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
@@ -603,8 +622,7 @@ export async function markAllNotificationsRead(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function listUsers(): Promise<AppUser[]> {
-  const res = await request<Envelope<AppUser[]>>("/users");
-  return res.data;
+  return getAll<AppUser>("/users");
 }
 
 export async function getUserById(id: string): Promise<AppUser> {
@@ -665,8 +683,8 @@ export async function deleteUser(id: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function listSupplierRequests(): Promise<SupplierRequest[]> {
-  const res = await request<Envelope<SupplierRequest[]>>("/supplier-requests");
-  return [...res.data].sort(
+  const all = await getAll<SupplierRequest>("/supplier-requests");
+  return [...all].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
@@ -706,8 +724,8 @@ export async function decideSupplierRequest(
 // No create — a request only ever exists as a side effect of DELETE
 // /auth/remove for a caller holding SUPPLIER (see AuthController.remove).
 export async function listSupplierRemoveRequests(): Promise<SupplierRemoveRequest[]> {
-  const res = await request<Envelope<SupplierRemoveRequest[]>>("/supplier-remove-requests");
-  return [...res.data].sort(
+  const all = await getAll<SupplierRemoveRequest>("/supplier-remove-requests");
+  return [...all].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
@@ -731,8 +749,8 @@ export async function decideSupplierRemoveRequest(
 // Role-scoped server-side: ADMIN sees every payout, SUPPLIER only payouts
 // for pools built from their own offers.
 export async function listPayouts(): Promise<SupplierPayout[]> {
-  const res = await request<Envelope<SupplierPayout[]>>("/payouts");
-  return [...res.data].sort(
+  const all = await getAll<SupplierPayout>("/payouts");
+  return [...all].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }

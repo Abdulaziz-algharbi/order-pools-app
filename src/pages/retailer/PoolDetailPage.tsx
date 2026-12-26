@@ -49,7 +49,9 @@ export function PoolDetailPage() {
     listMyAddresses()
       .then((list) => {
         setAddresses(list);
-        setSelectedAddressId(list[0]?._id ?? "");
+        // The list is newest first; the default is the first address the
+        // retailer added, so adding another never redirects a delivery.
+        setSelectedAddressId(list.at(-1)?._id ?? "");
       })
       .finally(() => setAddressesLoading(false));
   };
