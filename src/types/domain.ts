@@ -192,7 +192,8 @@ export interface Payment {
   user_ref: string;
   amount: number;
   currency: "OMR";
-  thawaniSessionId: string;
+  /** Null until Thawani has issued the checkout. */
+  thawaniSessionId: string | null;
   thawaniPaymentId?: string | null;
   thawaniRefundId?: string | null;
   status: PaymentStatus;
