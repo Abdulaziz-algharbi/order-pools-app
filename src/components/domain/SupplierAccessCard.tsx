@@ -90,9 +90,8 @@ export function SupplierAccessCard() {
   };
 
   // Reached only while this session still predates the approval (this
-  // card is hidden once `user` holds SUPPLIER). Re-reading /auth/me both
-  // picks up the new role here and has the backend re-issue the session
-  // cookies with it, so supplier API calls stop being rejected.
+  // card is hidden once `user` holds SUPPLIER). Re-reading /auth/me picks
+  // up the new role here; the backend already applies it.
   const handleOpenSupplierPanel = async () => {
     setOpeningPanel(true);
     setPanelError(null);

@@ -27,8 +27,8 @@ interface AuthContextValue {
   logout: () => void;
   /** Re-reads the signed-in account from `/auth/me` — for when its roles
    *  may have changed server-side mid-session (e.g. an approved supplier
-   *  request). The backend re-issues the session cookies in the same call
-   *  when the token's roles are stale, so API access follows along. */
+   *  request). The backend already applies the new roles by itself: this
+   *  only updates what the app shows. */
   refreshUser: () => Promise<AppUser>;
   updateProfile: (patch: UpdateProfileInput) => Promise<AppUser>;
   /** Returns whether the account was actually deleted (RETAILER) vs. a
