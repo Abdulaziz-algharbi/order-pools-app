@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Spinner";
 import { MapPinIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { ApiError } from "@/lib/http";
+import { ApiError, apiErrorMessage } from "@/lib/http";
 import type { Address } from "@/types/domain";
 
 function toFields(a: Address): AddressFieldsValue {
@@ -30,6 +30,7 @@ export function AddressBookPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Address | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const openCreate = () => {
     setEditTarget(null);
@@ -43,6 +44,11 @@ export function AddressBookPage() {
     setFields(toFields(a));
     setFormError(null);
     setFormOpen(true);
+  };
+
+  const openDelete = (a: Address) => {
+    setDeleteTarget(a);
+    setDeleteError(null);
   };
 
   const handleSave = async () => {
@@ -76,11 +82,15 @@ export function AddressBookPage() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       await deleteAddress(deleteTarget._id);
       setDeleteTarget(null);
       refetch();
-    } catch {
+    } catch (e) {
+      // e.g. the only address, or one a joined pool delivers to.
+      setDeleteError(apiErrorMessage(e, "Could not delete address."));
+    } finally {
       setDeleting(false);
     }
   };
@@ -133,7 +143,7 @@ export function AddressBookPage() {
                   <Button size="sm" variant="outline" onClick={() => openEdit(a)}>
                     Edit
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(a)} aria-label="Delete address">
+                  <Button size="sm" variant="ghost" onClick={() => openDelete(a)} aria-label="Delete address">
                     <TrashIcon className="h-4 w-4 text-red-600" />
                   </Button>
                 </div>
@@ -177,7 +187,13 @@ export function AddressBookPage() {
             </Button>
           </>
         }
-      />
+      >
+        {deleteError && (
+          <p role="alert" className="text-sm text-red-600">
+            {deleteError}
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }
