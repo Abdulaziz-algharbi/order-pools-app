@@ -20,6 +20,7 @@ describe("services/api — approveOffer", () => {
       minimumContributionPrice: 300,
       endDate: "2026-12-01T00:00:00.000Z",
       adminComment: "Welcome",
+      offerUpdatedAt: "2026-10-01T00:00:00.000Z",
     });
 
     expect(mockedRequest).toHaveBeenCalledTimes(1);
@@ -30,6 +31,7 @@ describe("services/api — approveOffer", () => {
         minimumContributionPrice: 300,
         endDate: "2026-12-01T00:00:00.000Z",
         adminComment: "Welcome",
+      offerUpdatedAt: "2026-10-01T00:00:00.000Z",
       },
     });
   });

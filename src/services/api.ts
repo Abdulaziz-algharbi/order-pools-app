@@ -171,7 +171,8 @@ export async function updateMyProfile(patch: UpdateProfileInput): Promise<AppUse
   return res.user;
 }
 
-// A RETAILER-only caller is deleted immediately (deleted: true). A caller
+// A RETAILER-only caller is deleted immediately (deleted: true). An ADMIN,
+// or anyone with unsettled pools, is refused (409). A caller
 // holding SUPPLIER instead opens a SupplierRemoveRequest for admin review
 // — their account is untouched until that's approved (deleted: false; see
 // AuthController.remove).
@@ -513,6 +514,8 @@ export interface ApproveOfferInput {
   startDate?: string;
   endDate: string;
   adminComment?: string;
+  /** The offer's `updatedAt` as shown: refused (409) if it was edited since. */
+  offerUpdatedAt: string;
 }
 
 // Approves the offer and creates its pool in one backend transaction —

@@ -138,6 +138,7 @@ export function AdminOffersPage() {
           minimumContributionPrice: terms!.minimumContributionPrice,
           endDate: endDateIso,
           adminComment,
+          offerUpdatedAt: activeOffer.updatedAt,
         });
       } else {
         await reviewOffer(activeOffer._id, { status: decision, adminComment });
@@ -145,6 +146,9 @@ export function AdminOffersPage() {
       close();
       refetch();
     } catch (e) {
+      // The offer changed meanwhile: get its new version, so reopening the
+      // dialog shows it.
+      if (e instanceof ApiError && e.status === 409) refetch();
       const onFields = decision === "APPROVED" ? termsErrorsFrom(e) : null;
       if (onFields) setServerErrors(onFields);
       else setFormError(apiErrorMessage(e, "Could not process this decision."));

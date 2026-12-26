@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminSuppliersPage } from "@/pages/admin/AdminSuppliersPage";
 import * as api from "@/services/api";
 import { ApiError } from "@/lib/http";
-import type { AppUser, SupplierRequest } from "@/types/domain";
+import type { AppUser, SupplierRemoveRequest, SupplierRequest } from "@/types/domain";
 
 vi.mock("@/services/api", () => ({
   createSupplierAccount: vi.fn(),
@@ -188,5 +188,55 @@ describe("AdminSuppliersPage — opened from a notification", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("This supplier request has already been reviewed");
     expect(requestCard()).not.toHaveAttribute("data-linked-item");
+  });
+});
+
+describe("AdminSuppliersPage — removing a supplier", () => {
+  const refusal = "This account can't be removed while it supplies unfinished pools: Rice (OPEN)";
+
+  const askToDelete = async () => {
+    mockedApi.listSuppliers.mockResolvedValue([
+      { _id: "supplier-1", companyName: "Rice Co", firstName: "A", lastName: "B", email: "a@b.co", createdAt: "2026-09-20T00:00:00.000Z" } as AppUser,
+    ]);
+    await renderPage();
+    await userEvent.click((await screen.findAllByRole("button", { name: "Delete Rice Co" }))[0]);
+    return screen.getByRole("dialog");
+  };
+
+  it("says why the backend refused, and forgets it the next time", async () => {
+    mockedApi.deleteUser.mockRejectedValue(new ApiError(refusal, 409));
+    const dialog = await askToDelete();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(refusal);
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Delete Rice Co" })[0]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // Otherwise this supplier's refusal could show in another's dialog.
+  it("stays open while the delete is under way", async () => {
+    mockedApi.deleteUser.mockReturnValue(new Promise(() => {}));
+    const dialog = await askToDelete();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("says why a removal request could not be approved, and keeps it listed", async () => {
+    mockedApi.listSupplierRequests.mockResolvedValue([]);
+    mockedApi.listSupplierRemoveRequests.mockResolvedValue([
+      { _id: "remove-1", user_ref: "retailer-1", reason: "Closing", status: "PENDING", createdAt: "2026-09-20T00:00:00.000Z" } as SupplierRemoveRequest,
+    ]);
+    mockedApi.decideSupplierRemoveRequest.mockRejectedValue(new ApiError(refusal, 409));
+    await renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "Approve & delete account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
+    expect(screen.getByText("Closing")).toBeInTheDocument();
   });
 });

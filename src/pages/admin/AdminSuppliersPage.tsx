@@ -21,7 +21,7 @@ import { FieldWrapper, Input, Textarea } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { cn, formatDate } from "@/lib/utils";
-import { ApiError } from "@/lib/http";
+import { ApiError, apiErrorMessage } from "@/lib/http";
 import type { AppUser, SupplierRemoveRequest, SupplierRequest } from "@/types/domain";
 
 interface CreateForm {
@@ -93,6 +93,7 @@ export function AdminSuppliersPage() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AppUser | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [requestActionId, setRequestActionId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<SupplierRequest | null>(null);
@@ -142,13 +143,22 @@ export function AdminSuppliersPage() {
     }
   };
 
+  const openDeleteModal = (supplier: AppUser) => {
+    setDeleteTarget(supplier);
+    setDeleteError(null);
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       await deleteUser(deleteTarget._id);
       setDeleteTarget(null);
       refetch();
+    } catch (e) {
+      // e.g. they still have unfinished pools, which the message names.
+      setDeleteError(apiErrorMessage(e, "Could not delete the supplier."));
     } finally {
       setDeleting(false);
     }
@@ -197,6 +207,7 @@ export function AdminSuppliersPage() {
   };
 
   const [removeActionId, setRemoveActionId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   // Approving actually deletes the requester's account (see
   // SupplierRemoveRequestController.update) — refetch the supplier list
@@ -206,10 +217,13 @@ export function AdminSuppliersPage() {
     status: "APPROVED" | "REJECTED",
   ) => {
     setRemoveActionId(req._id);
+    setRemoveError(null);
     try {
       await decideSupplierRemoveRequest(req._id, { status });
       refetchRemoveRequests();
       if (status === "APPROVED") refetch();
+    } catch (e) {
+      setRemoveError(apiErrorMessage(e, "Could not review the removal request."));
     } finally {
       setRemoveActionId(null);
     }
@@ -232,7 +246,7 @@ export function AdminSuppliersPage() {
       key: "actions",
       header: "",
       render: (s) => (
-        <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(s)} aria-label={`Delete ${s.companyName}`}>
+        <Button size="sm" variant="ghost" onClick={() => openDeleteModal(s)} aria-label={`Delete ${s.companyName}`}>
           <TrashIcon className="h-4 w-4 text-red-600" />
         </Button>
       ),
@@ -310,6 +324,11 @@ export function AdminSuppliersPage() {
             title="Pending account-removal requests"
             description="Suppliers who have asked to close their account."
           />
+          {removeError && (
+            <p role="alert" className="mb-3 text-sm text-red-600">
+              {removeError}
+            </p>
+          )}
           <div className="space-y-3">
             {pendingRemoveRequests.map((req) => (
               <Card key={req._id}>
@@ -461,7 +480,7 @@ export function AdminSuppliersPage() {
 
       <Modal
         open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => !deleting && setDeleteTarget(null)}
         title="Delete supplier?"
         description={deleteTarget ? `This will remove ${deleteTarget.companyName} from the platform. This cannot be undone.` : ""}
         footer={
@@ -474,7 +493,13 @@ export function AdminSuppliersPage() {
             </Button>
           </>
         }
-      />
+      >
+        {deleteError && (
+          <p role="alert" className="text-sm text-red-600">
+            {deleteError}
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -277,7 +277,23 @@ describe("AdminOffersPage — approving with lot terms", () => {
       minimumContributionPrice: 300,
       endDate: new Date("2030-12-31").toISOString(),
       adminComment: undefined,
+      offerUpdatedAt: "2026-10-01T00:00:00.000Z",
     });
+  });
+
+  it("loads the offer again when it was edited meanwhile, so reopening shows it", async () => {
+    const message = "This offer was edited or reviewed by someone else in the meantime";
+    mockedApprove.mockRejectedValue(new ApiError(message, 409));
+    const dialog = await openAccept();
+    mockedListOffers.mockResolvedValue([makeOffer({ wholeQuantity: 100, totalWholesalePrice: 1100 })]);
+
+    await user().type(minimumField(dialog), "25");
+    await user().type(priceField(dialog), "300");
+    await user().type(within(dialog).getByLabelText(/Pool deadline/), "2030-12-31");
+    await user().click(within(dialog).getByRole("button", { name: "Accept & create pool" }));
+
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(await screen.findByText("1,100.000 OMR")).toBeInTheDocument();
   });
 
   it("shows the backend's refusal on the field it's about", async () => {
