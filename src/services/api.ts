@@ -199,8 +199,10 @@ export async function listMyAddresses(): Promise<Address[]> {
   return getAll<Address>("/addresses");
 }
 
+// "/mine" needs a session: an expired one is refreshed and retried, where
+// the open POST /addresses would save the address for nobody.
 export async function createAddress(input: CreateAddressInput): Promise<Address> {
-  return request<Address>("/addresses", { method: "POST", body: input });
+  return request<Address>("/addresses/mine", { method: "POST", body: input });
 }
 
 export async function updateAddress(
