@@ -10,8 +10,24 @@ import { FieldWrapper, Input, Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { formatDate } from "@/lib/utils";
 import { formatOmrAmount } from "@/lib/pool-pricing";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import type { SupplierPayout, SupplierPayoutStatus } from "@/types/domain";
+
+const STATUS_LABEL: Record<SupplierPayoutStatus, string> = {
+  PENDING: "Pending",
+  PROCESSING: "Processing",
+  COMPLETED: "Completed (paid)",
+  FAILED: "Failed",
+};
+
+// What a payout may be moved to: the backend's PAYOUT_TRANSITIONS
+// (supplier.payout.transitions.ts). A paid one is final.
+const NEXT_STATUSES: Record<SupplierPayoutStatus, SupplierPayoutStatus[]> = {
+  PENDING: ["PROCESSING", "COMPLETED", "FAILED"],
+  PROCESSING: ["COMPLETED", "FAILED"],
+  FAILED: ["PROCESSING", "COMPLETED"],
+  COMPLETED: [],
+};
 
 export function AdminPayoutsPage() {
   const { data: payouts, isLoading, error, refetch } = useFetch(() => listPayouts(), []);
@@ -42,13 +58,14 @@ export function AdminPayoutsPage() {
     setFormError(null);
     try {
       await recordPayout(target._id, {
-        status,
+        // Unchanged: only the reference is being corrected.
+        ...(status !== target.status ? { status } : {}),
         ...(transactionReference.trim() ? { transactionReference: transactionReference.trim() } : {}),
       });
       setTarget(null);
       refetch();
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not update payout.");
+      setFormError(apiErrorMessage(e, "Could not update payout."));
     } finally {
       setSaving(false);
     }
@@ -120,9 +137,12 @@ export function AdminPayoutsPage() {
               value={status}
               onChange={(e) => setStatus(e.target.value as SupplierPayoutStatus)}
             >
-              <option value="PROCESSING">Processing</option>
-              <option value="COMPLETED">Completed (paid)</option>
-              <option value="FAILED">Failed</option>
+              {target &&
+                [target.status, ...NEXT_STATUSES[target.status]].map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
             </Select>
           </FieldWrapper>
           <FieldWrapper

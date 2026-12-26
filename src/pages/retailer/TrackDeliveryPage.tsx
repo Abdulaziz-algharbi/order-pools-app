@@ -140,8 +140,7 @@ export function TrackDeliveryPage() {
                         Delivery status: <span className="font-medium text-primary">{delivery.deliveryStatus}</span>
                       </p>
                       {delivery.deliveryStatus === "DELIVERED" &&
-                        delivery.deliveredAt &&
-                        delivery.deliveredAt !== "Not Set" && (
+                        delivery.deliveredAt && (
                           <p className="mt-1 text-slate-600">
                             Delivered on{" "}
                             <span className="font-medium text-primary">{formatDateTime(delivery.deliveredAt)}</span>

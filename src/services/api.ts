@@ -425,9 +425,11 @@ export async function updateDeliveryStatus(
   id: string,
   deliveryStatus: DeliveryStatus,
 ): Promise<Delivery> {
-  const body: { deliveryStatus: DeliveryStatus; deliveredAt?: string } = { deliveryStatus };
-  if (deliveryStatus === "DELIVERED") body.deliveredAt = new Date().toISOString();
-  const res = await request<Envelope<Delivery>>(`/deliveries/${id}`, { method: "PATCH", body });
+  // deliveredAt is set by the backend, not from this browser's clock.
+  const res = await request<Envelope<Delivery>>(`/deliveries/${id}`, {
+    method: "PATCH",
+    body: { deliveryStatus },
+  });
   return res.data;
 }
 

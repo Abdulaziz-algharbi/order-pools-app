@@ -258,7 +258,7 @@ export interface Delivery {
   _id: string;
   pool_ref: string;
   deliveryStatus: DeliveryStatus;
-  /** Backend default is the literal string `"Not Set"` until actually delivered — don't assume this always parses as a date. */
+  /** null until delivered. */
   deliveredAt: string | null;
 }
 
