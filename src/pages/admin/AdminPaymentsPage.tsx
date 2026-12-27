@@ -85,6 +85,11 @@ export function AdminPaymentsPage() {
             </Button>
           );
         }
+        // The provider hasn't confirmed having this refund: there's nothing
+        // to confirm yet, and the backend asks for it again by itself.
+        if (p.status === "REFUND_PENDING" && !p.thawaniPaymentId) {
+          return <span className="text-sm text-slate-500">Will be requested again automatically</span>;
+        }
         if (p.status === "REFUND_PENDING") {
           return (
             <Button size="sm" onClick={() => handleConfirm(p)} isLoading={actionId === p._id}>

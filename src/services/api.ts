@@ -293,16 +293,27 @@ export async function updatePool(id: string, patch: UpdatePoolInput): Promise<Po
   return res.data;
 }
 
+// How the refunds of a closed pool stand: Thawani has them, will be asked
+// again for them by the backend, or refused them (an admin retries).
+export interface ClosedPool {
+  pool: Pool;
+  refundsRequested: number;
+  refundsWaiting: number;
+  refundsFailed: number;
+}
+
 export async function expirePool(
   id: string,
-): Promise<{ pool: Pool; refundsRequested: number; refundsFailed: number }> {
+): Promise<ClosedPool> {
   const res = await request<{
     message: string;
     data: Pool;
     refundsRequested: number;
+    refundsWaiting: number;
     refundsFailed: number;
   }>(`/pools/${id}/expire`, { method: "POST" });
-  return { pool: res.data, refundsRequested: res.refundsRequested, refundsFailed: res.refundsFailed };
+  const { refundsRequested, refundsWaiting, refundsFailed } = res;
+  return { pool: res.data, refundsRequested, refundsWaiting, refundsFailed };
 }
 
 // ADMIN cancels an OPEN or TARGET_REACHED pool (PATCH /pools/:id
@@ -310,14 +321,16 @@ export async function expirePool(
 // cancelled and every retailer who paid is refunded, like expirePool.
 export async function cancelPool(
   id: string,
-): Promise<{ pool: Pool; refundsRequested: number; refundsFailed: number }> {
+): Promise<ClosedPool> {
   const res = await request<{
     message: string;
     data: Pool;
     refundsRequested: number;
+    refundsWaiting: number;
     refundsFailed: number;
   }>(`/pools/${id}`, { method: "PATCH", body: { status: "CANCELLED" } });
-  return { pool: res.data, refundsRequested: res.refundsRequested, refundsFailed: res.refundsFailed };
+  const { refundsRequested, refundsWaiting, refundsFailed } = res;
+  return { pool: res.data, refundsRequested, refundsWaiting, refundsFailed };
 }
 
 // ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import {
   listPoolParticipants,
   updateDeliveryStatus,
   listDeliveries,
+  type ClosedPool,
 } from "@/services/api";
 import { PoolOverview, type PoolParticipantRow } from "@/components/domain/PoolOverview";
 import { Button } from "@/components/ui/Button";
@@ -54,10 +55,7 @@ export function AdminPoolDetailPage() {
   const [closeAction, setCloseAction] = useState<CloseAction | null>(null);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
-  const [closeResult, setCloseResult] = useState<{
-    refundsRequested: number;
-    refundsFailed: number;
-  } | null>(null);
+  const [closeResult, setCloseResult] = useState<ClosedPool | null>(null);
 
   const delivery: Delivery | undefined = deliveries?.find((d) => d.pool_ref === poolId);
 
@@ -135,7 +133,7 @@ export function AdminPoolDetailPage() {
     setCloseError(null);
     try {
       const result = closeAction === "expire" ? await expirePool(pool._id) : await cancelPool(pool._id);
-      setCloseResult({ refundsRequested: result.refundsRequested, refundsFailed: result.refundsFailed });
+      setCloseResult(result);
     } catch (e) {
       setCloseError(apiErrorMessage(e, "Something went wrong. Please try again."));
     } finally {
@@ -202,6 +200,10 @@ export function AdminPoolDetailPage() {
           description={
             closeResult
               ? `Cancelled. ${closeResult.refundsRequested} refund(s) requested${
+                  closeResult.refundsWaiting > 0
+                    ? `, ${closeResult.refundsWaiting} not answered by the payment provider yet (requested again automatically)`
+                    : ""
+                }${
                   closeResult.refundsFailed > 0
                     ? `, ${closeResult.refundsFailed} failed and need a retry from Payments`
                     : ""

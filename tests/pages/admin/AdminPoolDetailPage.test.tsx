@@ -69,6 +69,7 @@ describe("AdminPoolDetailPage — cancelling a pool", () => {
     mockedApi.cancelPool.mockResolvedValue({
       pool: { ...pool, status: "CANCELLED" },
       refundsRequested: 3,
+      refundsWaiting: 2,
       refundsFailed: 1,
     });
     renderPool(pool);
@@ -81,7 +82,7 @@ describe("AdminPoolDetailPage — cancelling a pool", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel pool" }));
 
     expect(mockedApi.cancelPool).toHaveBeenCalledWith("pool-1");
-    expect(await within(dialog).findByText(/3 refund\(s\) requested, 1 failed and need a retry from Payments/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/3 refund\(s\) requested, 2 not answered by the payment provider yet \(requested again automatically\), 1 failed and need a retry from Payments/)).toBeInTheDocument();
     expect(dialog).toHaveTextContent("Pool cancelled");
   });
 

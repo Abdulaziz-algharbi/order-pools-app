@@ -53,17 +53,19 @@ export function PaymentResultPage() {
             {isSuccess ? <CheckIcon className="h-6 w-6" /> : <AlertIcon className="h-6 w-6" />}
           </div>
           <h1 className="font-heading text-xl font-semibold text-primary">
-            {isSuccess
-              ? "Payment successful"
-              : isPending
-                ? "Payment pending"
-                : isLateRefund
-                  ? "Payment being refunded"
-                  : "Payment not completed"}
+            {error
+              ? "We couldn't check this payment"
+              : isSuccess
+                ? "Payment successful"
+                : isPending
+                  ? "Payment pending"
+                  : isLateRefund
+                    ? "Payment being refunded"
+                    : "Payment not completed"}
           </h1>
           <p className="text-sm text-slate-500">
             {error
-              ? error
+              ? `${error.replace(/\.?$/, ".")} Its status is in My Joins; a payment you made is confirmed there automatically.`
               : isSuccess && payment
                 ? `Your contribution of ${formatOmrAmount(payment.amount)} has been confirmed.`
                 : isPending

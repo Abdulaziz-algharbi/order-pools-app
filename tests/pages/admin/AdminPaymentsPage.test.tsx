@@ -75,7 +75,7 @@ describe("AdminPaymentsPage — opened from a notification", () => {
   it("keeps it highlighted, without the notice, after the admin retries it here", async () => {
     mockedListPayments
       .mockResolvedValueOnce([failed, otherFailed])
-      .mockResolvedValue([{ ...failed, status: "REFUND_PENDING" } as Payment, otherFailed]);
+      .mockResolvedValue([{ ...failed, status: "REFUND_PENDING", thawaniPaymentId: "thawani-1" } as Payment, otherFailed]);
     vi.mocked(retryRefund).mockResolvedValue({ ...failed, status: "REFUND_PENDING" });
     renderAt("/admin/payments?payment=pay-1");
 
@@ -88,6 +88,16 @@ describe("AdminPaymentsPage — opened from a notification", () => {
     expect(linkedRows().length).toBeGreaterThan(0);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+});
+
+// The provider gave no clear answer: the backend asks again by itself, and
+// refuses a manual confirmation until then.
+it("offers nothing to do for a refund the provider hasn't confirmed having", async () => {
+  mockedListPayments.mockResolvedValue([{ ...failed, status: "REFUND_PENDING", thawaniPaymentId: null }]);
+  renderAt("/admin/payments");
+
+  expect((await screen.findAllByText("Will be requested again automatically")).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: "Confirm refunded" })).not.toBeInTheDocument();
 });
 
 describe("AdminPaymentsPage — a refused retry", () => {
