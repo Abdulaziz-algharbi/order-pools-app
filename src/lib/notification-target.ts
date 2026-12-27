@@ -97,7 +97,12 @@ const TARGETS: Record<NotificationType, Target> = {
     resource: "PAYMENT",
     pages: { admin: (id) => `/admin/payments?payment=${id}` },
   },
-  // The same refund, as the retailer hears of it.
+  // Payments waiting too long for the payment provider: opens one of them.
+  PAYMENTS_STUCK: {
+    resource: "PAYMENT",
+    pages: { admin: (id) => `/admin/payments?payment=${id}` },
+  },
+  // The refused refund, as the retailer hears of it.
   PAYMENT_REFUND_DELAYED: RETAILER_JOIN,
 };
 

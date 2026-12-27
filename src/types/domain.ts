@@ -197,6 +197,10 @@ export interface Payment {
   thawaniPaymentId?: string | null;
   thawaniRefundId?: string | null;
   status: PaymentStatus;
+  /** Set while it has waited too long for the payment provider. */
+  attentionAt?: string | null;
+  /** Since when it is in this status (or its refund is with the provider). */
+  waitingSince: string;
   /**
    * Only present while `status` is `PENDING` — a checkout link re-derived
    * from the already-issued Thawani session (see PaymentController.getById/
@@ -296,6 +300,7 @@ export type NotificationType =
   | "POOL_EXPIRED"
   | "POOL_CANCELLED"
   | "PAYMENT_REFUND_FAILED"
+  | "PAYMENTS_STUCK"
   | "PAYMENT_REFUND_DELAYED";
 
 export type NotificationPriority = "LOW" | "NORMAL" | "HIGH";

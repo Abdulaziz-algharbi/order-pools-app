@@ -63,12 +63,25 @@ describe("AdminPaymentsPage — opened from a notification", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("highlights a payment that has waited too long", async () => {
+    mockedListPayments.mockResolvedValue([
+      { ...failed, status: "PENDING", attentionAt: "2026-12-27T10:00:00.000Z" },
+      otherFailed,
+    ]);
+    renderAt("/admin/payments?payment=pay-1");
+
+    await screen.findAllByText("Said Trading");
+    expect(linkedRows().length).toBeGreaterThan(0);
+    for (const row of linkedRows()) expect(row).toHaveTextContent("Waiting too long");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("says when the refund was already retried", async () => {
     mockedListPayments.mockResolvedValue([{ ...failed, status: "REFUND_PENDING" }, otherFailed]);
     renderAt("/admin/payments?payment=pay-1");
 
     const notice = await screen.findByRole("status");
-    expect(notice).toHaveTextContent("This refund isn't waiting for a retry any more");
+    expect(notice).toHaveTextContent("This payment doesn't need you any more");
     expect(linkedRows()).toHaveLength(0);
   });
 

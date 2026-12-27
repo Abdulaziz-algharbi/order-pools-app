@@ -27,11 +27,11 @@ export function AdminPaymentsPage() {
   // Why the last retry/confirm was refused (the payment provider's own
   // message, or another admin having got there first).
   const [actionError, setActionError] = useState<string | null>(null);
-  // A PAYMENT_REFUND_FAILED notification links here with ?payment=<id>:
-  // the refund to retry.
+  // A PAYMENT_REFUND_FAILED or PAYMENTS_STUCK notification links here with
+  // ?payment=<id>: the refund to retry, or a payment to look into.
   const linked = useLinkedItem(
     "payment",
-    isLoading || error ? null : (payments ?? []).filter((p) => p.status === "REFUND_FAILED").map((p) => p._id),
+    isLoading || error ? null : (payments ?? []).filter((p) => p.status === "REFUND_FAILED" || p.attentionAt).map((p) => p._id),
   );
 
   useEffect(() => {
@@ -72,8 +72,14 @@ export function AdminPaymentsPage() {
     },
     { key: "pool", header: "Pool", render: (p) => poolName(p.pool_ref), hideOnMobileCard: true },
     { key: "amount", header: "Amount", render: (p) => formatOmrAmount(p.amount) },
-    { key: "status", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
-    { key: "since", header: "Since", render: (p) => formatDate(p.updatedAt) },
+    { key: "status", header: "Status", render: (p) => (
+        <>
+          <StatusBadge status={p.status} />
+          {p.attentionAt && <p className="mt-1 text-xs text-amber-700">Waiting too long: check the provider's dashboard</p>}
+        </>
+      ),
+    },
+    { key: "since", header: "Since", render: (p) => formatDate(p.waitingSince) },
     {
       key: "actions",
       header: "",
@@ -111,8 +117,9 @@ export function AdminPaymentsPage() {
 
       {linked.notFound && (
         <LinkedItemNotice>
-          This refund isn't waiting for a retry any more — another admin may have already retried it. Its current
+          This payment doesn't need you any more — another admin may have handled it, or it completed. Its current
           status is in the list below.
+          {payments?.some((p) => p.attentionAt) && " Others marked as waiting too long are listed there too."}
         </LinkedItemNotice>
       )}
 

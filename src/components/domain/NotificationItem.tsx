@@ -19,6 +19,7 @@ const ICONS: Record<AppNotification["type"], string> = {
   POOL_EXPIRED: "⌛",
   POOL_CANCELLED: "🚫",
   PAYMENT_REFUND_FAILED: "🔁",
+  PAYMENTS_STUCK: "⏳",
   PAYMENT_REFUND_DELAYED: "⏳",
 };
 

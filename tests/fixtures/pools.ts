@@ -49,6 +49,7 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
     currency: "OMR",
     thawaniSessionId: "sess-1",
     status: "COMPLETED",
+    waitingSince: "2026-09-02T00:00:00.000Z",
     createdAt: "2026-09-02T00:00:00.000Z",
     updatedAt: "2026-09-02T00:00:00.000Z",
     ...overrides,
