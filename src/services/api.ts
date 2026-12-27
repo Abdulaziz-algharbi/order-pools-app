@@ -55,6 +55,12 @@ interface Envelope<T> {
   limit?: number;
 }
 
+// POSTs a new document and returns it as saved.
+async function create<T>(path: string, options: { body: unknown; auth?: boolean }): Promise<T> {
+  const res = await request<Envelope<T>>(path, { method: "POST", ...options });
+  return res.data;
+}
+
 export interface Paged<T> {
   items: T[];
   total: number;
@@ -202,7 +208,7 @@ export async function listMyAddresses(): Promise<Address[]> {
 // "/mine" needs a session: an expired one is refreshed and retried, where
 // the open POST /addresses would save the address for nobody.
 export async function createAddress(input: CreateAddressInput): Promise<Address> {
-  return request<Address>("/addresses/mine", { method: "POST", body: input });
+  return create<Address>("/addresses/mine", { body: input });
 }
 
 export async function updateAddress(
@@ -225,7 +231,7 @@ export async function deleteAddress(id: string): Promise<void> {
 // by register() (via SignupPage) and createSupplierAccount() below, both
 // of which need an address id before a user/token exists to own it.
 export async function createUnlinkedAddress(input: CreateAddressInput): Promise<Address> {
-  return request<Address>("/addresses", { method: "POST", body: input, auth: false });
+  return create<Address>("/addresses", { body: input, auth: false });
 }
 
 // ---------------------------------------------------------------------------
@@ -277,7 +283,7 @@ export interface CreatePoolInput {
 // the backend snapshots the offer's display fields (name/description/
 // images/unit) and its supplier's company name onto the pool.
 export async function createPool(input: CreatePoolInput): Promise<Pool> {
-  return request<Pool>("/pools", { method: "POST", body: input });
+  return create<Pool>("/pools", { body: input });
 }
 
 // No pricing and no currentQuantity: the backend refuses them once a pool
@@ -432,7 +438,7 @@ export async function getDeliveryForPool(poolId: string): Promise<Delivery | und
 // ADMIN only. A pool must have already reached its target (TARGET_REACHED)
 // before a delivery can be created for it.
 export async function createDelivery(poolId: string): Promise<Delivery> {
-  return request<Delivery>("/deliveries", { method: "POST", body: { pool_ref: poolId } });
+  return create<Delivery>("/deliveries", { body: { pool_ref: poolId } });
 }
 
 export async function updateDeliveryStatus(
@@ -489,7 +495,7 @@ export interface CreateOfferInput {
 }
 
 export async function createOffer(input: CreateOfferInput): Promise<ProductOffer> {
-  return request<ProductOffer>("/offers", { method: "POST", body: input });
+  return create<ProductOffer>("/offers", { body: input });
 }
 
 export interface UpdateOwnOfferInput {
@@ -574,7 +580,7 @@ export interface CreateComplaintInput {
 }
 
 export async function createComplaint(input: CreateComplaintInput): Promise<Complaint> {
-  return request<Complaint>("/complaints", { method: "POST", body: input });
+  return create<Complaint>("/complaints", { body: input });
 }
 
 // The filer's own edit surface.
@@ -676,8 +682,7 @@ export interface CreateSupplierAccountInput {
 // address on account creation, so this creates one (unlinked) first.
 export async function createSupplierAccount(input: CreateSupplierAccountInput): Promise<AppUser> {
   const address = await createUnlinkedAddress(input.address);
-  return request<AppUser>("/users", {
-    method: "POST",
+  return create<AppUser>("/users", {
     body: {
       roles: ["SUPPLIER"],
       firstName: input.firstName,

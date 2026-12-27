@@ -41,7 +41,7 @@ describe("services/api — createPool / updatePool", () => {
   // Running an offer again after its pool was CANCELLED: the pool's
   // quantity is the offer's, so only the lot terms are sent.
   it("sends the lot terms, with no quantity", async () => {
-    mockedRequest.mockResolvedValue({ _id: "pool-2" });
+    mockedRequest.mockResolvedValue({ message: "ok", data: { _id: "pool-2" } });
 
     await createPool({
       productoffer_ref: "offer-1",

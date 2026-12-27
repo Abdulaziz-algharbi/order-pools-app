@@ -7,7 +7,7 @@ const mockedRequest = vi.mocked(request);
 const body = { location: "https://maps.app.goo.gl/x", region: "Muscat", city: "Seeb" };
 
 beforeEach(() => {
-  mockedRequest.mockReset().mockResolvedValue({ _id: "address-1" });
+  mockedRequest.mockReset().mockResolvedValue({ message: "", data: { _id: "address-1" } });
 });
 
 describe("creating an address", () => {
