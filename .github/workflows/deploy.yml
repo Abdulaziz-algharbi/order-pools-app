@@ -139,23 +139,42 @@ jobs:
           VITE_API_BASE_URL: https://${{ vars.BACKEND_DOMAIN }}/api/v1
         run: npm run build
 
-      - name: Sync hashed assets (long cache — safe, filenames are content-hashed)
+      # The order matters: a visitor holds either the old index.html or the
+      # new one, and the files it names must be there in both cases. So the
+      # new files go up first, then index.html, and the old files are
+      # removed only once CloudFront has stopped serving the old index.html.
+      # Same steps as frontend/deploy-frontend.sh in
+      # order-pools-infrastructure; change them together.
+      - name: Upload the new files next to the old ones
         if: steps.target.outputs.deploy == 'true'
+        # assets/ has a hash of the content in every name, so it can be
+        # cached forever. The rest (favicon.svg) keeps its name when it
+        # changes.
+        env:
+          BUCKET: s3://${{ steps.target.outputs.bucket-name }}
         run: |
-          aws s3 sync dist "s3://${{ steps.target.outputs.bucket-name }}" \
-            --delete --exclude index.html \
-            --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist/assets "$BUCKET/assets" --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist "$BUCKET" --exclude "assets/*" --exclude index.html --cache-control "public,max-age=3600"
 
-      - name: Upload index.html separately (no-cache — must always revalidate)
+      - name: Switch to them (index.html, never cached)
         if: steps.target.outputs.deploy == 'true'
-        run: |
-          aws s3 cp dist/index.html "s3://${{ steps.target.outputs.bucket-name }}/index.html" \
-            --cache-control "no-cache"
+        env:
+          BUCKET: s3://${{ steps.target.outputs.bucket-name }}
+        run: aws s3 cp dist/index.html "$BUCKET/index.html" --cache-control "no-cache"
 
       - name: Invalidate CloudFront (counts as 1 path — effectively free)
         if: steps.target.outputs.deploy == 'true'
+        env:
+          DIST_ID: ${{ steps.target.outputs.distribution-id }}
         run: |
           set -Eeuo pipefail
-          DIST_ID="${{ steps.target.outputs.distribution-id }}"
           INVALIDATION_ID=$(aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" --query 'Invalidation.Id' --output text)
           aws cloudfront wait invalidation-completed --distribution-id "$DIST_ID" --id "$INVALIDATION_ID"
+
+      - name: Remove the files of older builds
+        if: steps.target.outputs.deploy == 'true'
+        env:
+          BUCKET: s3://${{ steps.target.outputs.bucket-name }}
+        run: |
+          aws s3 sync dist/assets "$BUCKET/assets" --delete --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist "$BUCKET" --delete --exclude "assets/*" --exclude index.html --cache-control "public,max-age=3600"
