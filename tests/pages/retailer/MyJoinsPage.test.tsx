@@ -69,6 +69,33 @@ describe("MyJoinsPage — withdrawn joins", () => {
     expect(within(tableRow("Olive Oil 5L")).getByText("Withdrawn · Refunded")).toBeInTheDocument();
   });
 
+  it.each([
+    ["COMPLETED", true],
+    ["PENDING", false],
+  ] as const)("promises a refund only to who paid (%s)", async (status, promised) => {
+    mockedApi.listMyParticipants.mockResolvedValue([
+      makeParticipant({ _id: "participant-1", pool_ref: "pool-1", payment_ref: "pay-1", status: "WAITING" }),
+      makeParticipant({ _id: "participant-2", pool_ref: "pool-2", status: "WITHDRAWN" }),
+    ]);
+    mockedApi.listMyPayments.mockResolvedValue([makePayment({ _id: "pay-1", status })]);
+    await renderPage();
+
+    await userEvent.click(within(tableRow("Basmati Rice 25kg")).getByRole("button", { name: "Leave" }));
+
+    expect(/full refund/.test(screen.getByRole("dialog").textContent ?? "")).toBe(promised);
+  });
+
+  it("offers no Leave on a delivered pool", async () => {
+    mockedApi.listPools.mockResolvedValue([{ ...activePool, status: "COMPLETED" }, leftPool]);
+    mockedApi.listMyParticipants.mockResolvedValue([
+      makeParticipant({ _id: "participant-1", pool_ref: "pool-1", status: "DELIVERED" }),
+      makeParticipant({ _id: "participant-2", pool_ref: "pool-2", status: "WITHDRAWN" }),
+    ]);
+    await renderPage();
+
+    expect(within(tableRow("Basmati Rice 25kg")).queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("still lets an active join leave the pool", async () => {
     const user = userEvent.setup();
     await renderPage();

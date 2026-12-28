@@ -98,8 +98,9 @@ export function ComplaintsPage() {
         description: editDescription.trim(),
         priority: editPriority,
       });
+      // Before closing, so editing again starts from what was saved.
+      await complaintsQuery.refetch();
       setEditTarget(null);
-      void complaintsQuery.refetch();
     } catch (e) {
       setEditError(apiErrorMessage(e, "Could not update complaint."));
     } finally {

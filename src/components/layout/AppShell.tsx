@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Outlet, useMatches } from "react-router-dom";
+import { Outlet, useLocation, useMatches } from "react-router-dom";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { StaleNotice } from "@/components/layout/StaleNotice";
 import { Topbar } from "@/components/layout/Topbar";
 import { EmailVerificationBanner } from "@/components/domain/EmailVerification";
 import { NotificationsProvider } from "@/context/NotificationsContext";
@@ -13,6 +14,7 @@ interface RouteHandle {
 
 export function AppShell({ role }: { role: Panel }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { pathname } = useLocation();
   const matches = useMatches();
   const title =
     [...matches].reverse().find((m) => (m.handle as RouteHandle | undefined)?.title)?.handle as
@@ -57,7 +59,11 @@ export function AppShell({ role }: { role: Panel }) {
           />
           <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             <EmailVerificationBanner />
-            <Outlet />
+            <StaleNotice />
+            {/* From one pool (or offer) to another the router keeps the page's
+                component: without the key an open form or an error of the
+                first would show on the second. */}
+            <Outlet key={pathname} />
           </main>
         </div>
       </div>

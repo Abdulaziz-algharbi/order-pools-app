@@ -112,8 +112,9 @@ export function SupplierOfferDetailPage() {
         wholeQuantity: Number(form.wholeQuantity),
         totalWholesalePrice: Number(form.totalWholesalePrice),
       });
+      // Before closing, so editing again starts from what was saved.
+      await offerQuery.refetch();
       setEditOpen(false);
-      void offerQuery.refetch();
     } catch (e) {
       setEditError(apiErrorMessage(e, "Could not update offer."));
     } finally {

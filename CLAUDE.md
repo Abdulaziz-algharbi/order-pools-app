@@ -21,7 +21,7 @@ npm test          # vitest run (tests/, mirroring src/)
 npm run test:watch
 ```
 
-Tests use Vitest + React Testing Library (jsdom), living in `tests/` mirroring `src/` like the backend's Jest suite. HTTP-level tests (`tests/lib/http.test.ts`) use MSW so requests go through axios's real XHR adapter — that's where cookie credentials and the XSRF header are actually applied, so a mocked adapter would bypass what's being tested. Coverage is still narrow (auth/session layer only) — UI flows are otherwise verified manually: run the dev server against a running backend and exercise the flow in a browser before calling a change done.
+Tests use Vitest + React Testing Library (jsdom), living in `tests/` mirroring `src/` like the backend's Jest suite. Import `render`/`renderHook` from `tests/render.tsx` for anything that loads data (a fresh React Query cache, no retries). `tests/pages/failures.test.tsx` (what a page shows when the server refuses or can't be reached) and `refreshing.test.tsx` (what a refresh may change) cover the pages together. HTTP-level tests (`tests/lib/http.test.ts`) use MSW so requests go through axios's real XHR adapter — that's where cookie credentials and the XSRF header are actually applied, so a mocked adapter would bypass what's being tested. A change to a flow is also tried in a browser against a running backend.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ Types mirror the backend's actual wire format exactly — field names, Mongo-sty
 
 **Email verification:** `AppUser.isVerified` is `false` for self-registered accounts until they redeem the emailed link at the public `/verify-email` page (`pages/auth/VerifyEmailPage.tsx`, which POSTs the token once and strips it from the URL). While unverified, `EmailVerificationBanner` (in `AppShell`, with a resend button via `useResendVerification`) is shown on every panel, and actions the backend refuses (joining a pool, requesting supplier access, creating an offer) are disabled with an inline `EmailVerificationRequired` note. Any new action the backend gates with `requireVerifiedEmail` should get the same treatment.
 
-`src/routes/router.tsx` defines three parallel route trees under `/retailer`, `/supplier`, `/admin`, each wrapped by `ProtectedRoute` (`src/routes/ProtectedRoute.tsx`), which redirects to `/login` if signed out or to the user's own role root if the role doesn't match the route (a dual-role user's "own root" is resolved by `src/lib/panel.ts`'s priority order: admin > supplier > retailer). Each leaf route sets `handle: { title }`; `AppShell` reads the deepest match's handle via `useMatches()` to drive the Topbar heading — add `handle: { title: "..." }` on any new route rather than hardcoding a page title elsewhere.
+`src/routes/router.tsx` defines three parallel route trees under `/retailer`, `/supplier`, `/admin`, each wrapped by `ProtectedRoute` (`src/routes/ProtectedRoute.tsx`), which redirects to `/login` if signed out (keeping the page asked for: `landingPath()` returns there after signing in) or to the user's own role root if the role doesn't match the route (a dual-role user's "own root" is resolved by `src/lib/panel.ts`'s priority order: admin > supplier > retailer). Each leaf route sets `handle: { title }`; `AppShell` reads the deepest match's handle via `useMatches()` to drive the Topbar heading — add `handle: { title: "..." }` on any new route rather than hardcoding a page title elsewhere.
 
 ### Layout & navigation
 
@@ -50,9 +50,16 @@ Types mirror the backend's actual wire format exactly — field names, Mongo-sty
 - `DataTable` renders a `<table>` on `sm:` and up and auto-generates stacked cards below that from the same `Column[]` definition — pass `renderMobileTitle` to control the card heading, and `hideOnMobileCard` on columns that would duplicate it.
 - `StatusBadge` has one shared label/color map covering every status across pools, offers, complaints, deliveries, participants, payments, and payouts (`src/components/ui/StatusBadge.tsx`) — add new statuses there rather than creating a parallel badge component. A `domain` prop disambiguates only where a bare status string would otherwise collide across entities (e.g. `OPEN` means "still collecting" for a Pool but "not yet addressed" for a Complaint).
 
-### Data fetching
+### Data: reading and changing it
 
-`useFetch(fetcher, deps)` (`src/hooks/useFetch.ts`) is the generic loading/error/data wrapper used by every page against the real API; `useNotifications(userId)` additionally exposes unread count and read/mark-all-read actions (optimistic, resyncing from the server if the underlying `PATCH` fails) and is shared by the Topbar dropdown and the notifications pages.
+Server data lives in **React Query** (`@tanstack/react-query`), nowhere else: don't copy it into state or a store. What's truly global in the browser is a React Context (`AuthContext`: who is signed in; `NotificationsContext`: this panel's inbox). There's no other global state library.
+
+- **Reading:** `useQuery(queries.pool(id))`. Every read has one entry in `src/services/queries.ts`, its cache key next to its `services/api.ts` call; the key holds everything the answer depends on, the panel included where the API narrows by it (`panelScope()`). A list a user scrolls goes through `usePagedList((page) => queries.poolsPage(…, page, SIZE))`, which keeps the page in the URL.
+- **Loading and failing:** pass every query the page can't do without to `loadState(...)` (`src/hooks/loadState.ts`) and show `<ErrorState error={error} onRetry={retry} />`, which gives the server's reason. A count or a list that failed must never look like `0` or "nothing here". When a page has data but couldn't refresh it, `StaleNotice` (in `AppShell`) says so for every page.
+- **Changing:** `useAction(apiCall, { failed, onDone })` (`src/hooks/useAction.ts`). Afterwards everything on screen is read again (`src/lib/query-client.ts`), so a page never lists what else changed. Always show its `error`: `ErrorText` next to a button, `ConfirmDialog` for "are you sure?" (it stays open on a failure). Some older forms still use try/catch plus `refetch`; move them over when you touch them.
+- **A form must not follow the data:** pages refresh by themselves (back to the tab, after an action), so a dialog works on what it opened with (see `joining` in `PoolDetailPage`).
+- Each signed-in user gets a new cache (`QueryProvider`); `ProtectedRoute` and `AppShell` remount pages when the user or the path changes. An action made offline fails at once; it is never sent later.
+- `useLinkedItem` gets `null` until `isSettled`, so a link from a notification is never judged on an old list.
 
 ### The payment redirect flow
 

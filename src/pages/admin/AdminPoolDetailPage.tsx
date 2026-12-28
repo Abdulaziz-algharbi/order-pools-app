@@ -162,7 +162,10 @@ export function AdminPoolDetailPage() {
           </Button>
         )}
         {delivery?.deliveryStatus === "PENDING" && (
-          <Button onClick={() => startTransit.run(delivery._id)} isLoading={startTransit.isBusy}>
+          <Button onClick={() => {
+              startDelivery.reset();
+              startTransit.run(delivery._id);
+            }} isLoading={startTransit.isBusy}>
             Start transit
           </Button>
         )}

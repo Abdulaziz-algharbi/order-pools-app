@@ -55,10 +55,17 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   return error.message;
 }
 
+// A little longer than CloudFront waits for the backend (60 s, then a 504):
+// closing a pool asks the payment provider once or more per retailer.
+const REQUEST_TIMEOUT_MS = 65_000;
+
 const client = axios.create({
   baseURL: BASE_URL,
   withCredentials: true,
   withXSRFToken: true,
+  timeout: REQUEST_TIMEOUT_MS,
+  // Otherwise a timeout has the same code as a request the browser dropped.
+  transitional: { clarifyTimeoutError: true },
 });
 
 interface RequestOptions {
@@ -71,7 +78,10 @@ interface RequestOptions {
   auth?: boolean;
 }
 
-let refreshPromise: Promise<boolean> | null = null;
+/** The session goes on, is over, or nobody could tell (then: why not). */
+type Refreshed = "ok" | "over" | ApiError;
+
+let refreshPromise: Promise<Refreshed> | null = null;
 
 // Runs `fn` while holding a lock that every tab of this site shares (Web
 // Locks API). A refresh token works once, and all tabs send the same
@@ -93,11 +103,20 @@ function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
 // backend keeps the session and leaves the cookies alone): the new
 // cookies are already in the shared jar, so it counts as refreshed and
 // the original request is retried instead of signing the user out.
-async function refreshSession(): Promise<boolean> {
+//
+// Only a refusal means the session is over. No answer, a busy or a broken
+// server doesn't: the refresh cookie is still good, so signing the user out
+// would be wrong (and a reload would sign them in again).
+async function refreshSession(): Promise<Refreshed> {
   if (!refreshPromise) {
     refreshPromise = withRefreshLock(() => client.post("/auth/refresh"))
-      .then(() => true)
-      .catch((error: unknown) => axios.isAxiosError(error) && error.response?.status === 409)
+      .then((): Refreshed => "ok")
+      .catch((reason: unknown): Refreshed => {
+        const error = toApiError(reason);
+        if (error.status === 409) return "ok";
+        const unanswered = error.status === 0 || error.status === 429 || error.status >= 500;
+        return unanswered ? error : "over";
+      })
       .finally(() => {
         refreshPromise = null;
       });
@@ -107,7 +126,11 @@ async function refreshSession(): Promise<boolean> {
 
 // For an answer without a message of ours: none at all, or an error page
 // from the servers in front of the API.
-function withoutMessage(status: number): string {
+function withoutMessage(status: number, code?: string): string {
+  // It may have worked all the same: never suggest simply trying again.
+  if (code === AxiosError.ETIMEDOUT || status === 504) {
+    return "The server took too long to answer. Reload the page to see whether it worked.";
+  }
   if (status === 0) return "Couldn't reach the server. Check your connection and try again.";
   if (status >= 500) return "The server had a problem. Please try again in a moment.";
   return `The request was refused (${status}).`;
@@ -120,7 +143,7 @@ function toApiError(error: unknown): ApiError {
       | { message?: unknown; errors?: unknown }
       | undefined;
     const message =
-      typeof data?.message === "string" ? data.message : withoutMessage(status);
+      typeof data?.message === "string" ? data.message : withoutMessage(status, error.code);
     return new ApiError(message, status, data?.errors);
   }
   return new ApiError(
@@ -152,7 +175,8 @@ export async function request<T>(
 
     if (status === 401 && auth) {
       const refreshed = await refreshSession();
-      if (refreshed) {
+      if (refreshed instanceof ApiError) throw refreshed;
+      if (refreshed === "ok") {
         try {
           const retryRes = await client.request<T>(config);
           return retryRes.data;

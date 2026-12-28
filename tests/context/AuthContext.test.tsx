@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import * as api from "@/services/api";
+import { ApiError } from "@/lib/http";
 import type { AppUser } from "@/types/domain";
 
 vi.mock("@/services/api", () => ({
@@ -61,7 +62,7 @@ function Probe() {
       >
         signup
       </button>
-      <button onClick={auth.logout}>logout</button>
+      <button onClick={() => auth.logout().catch(() => {})}>logout</button>
       <button onClick={() => auth.refreshUser().catch(() => {})}>refresh</button>
       <button onClick={() => auth.updateProfile({ firstName: "Ayesha" })}>update</button>
       <button onClick={() => auth.removeAccount("closing shop")}>remove</button>
@@ -184,18 +185,28 @@ describe("AuthProvider — actions", () => {
     expect(status()).toHaveTextContent("signed-out");
   });
 
-  it("logout still signs out locally when the backend call fails", async () => {
-    mockedApi.logout.mockRejectedValue(new Error("Network Error"));
-    mockedApi.login.mockResolvedValue(undefined);
-    mockedApi.fetchCurrentUser.mockResolvedValueOnce(retailer);
+  // Otherwise a reload would quietly sign them in again.
+  it("logout keeps the user signed in when the server couldn't be told", async () => {
+    mockedApi.logout.mockRejectedValue(new ApiError("Couldn't reach the server.", 0));
+    mockedApi.fetchCurrentUser.mockReset().mockResolvedValue(retailer);
     renderWithProvider();
-    await waitFor(() => expect(status()).toHaveTextContent("signed-out"));
-    await userEvent.click(screen.getByRole("button", { name: "login" }));
     await waitFor(() => expect(status()).toHaveTextContent("signed-in"));
 
     await userEvent.click(screen.getByRole("button", { name: "logout" }));
 
-    expect(status()).toHaveTextContent("signed-out");
+    expect(mockedApi.logout).toHaveBeenCalledTimes(1);
+    expect(status()).toHaveTextContent("signed-in");
+  });
+
+  it("logout signs out when the session was already over", async () => {
+    mockedApi.logout.mockRejectedValue(new ApiError("Session ended", 401));
+    mockedApi.fetchCurrentUser.mockReset().mockResolvedValue(retailer);
+    renderWithProvider();
+    await waitFor(() => expect(status()).toHaveTextContent("signed-in"));
+
+    await userEvent.click(screen.getByRole("button", { name: "logout" }));
+
+    await waitFor(() => expect(status()).toHaveTextContent("signed-out"));
   });
 
   it("refreshUser re-reads /auth/me so a role granted mid-session is picked up", async () => {

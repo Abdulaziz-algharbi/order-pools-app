@@ -72,7 +72,7 @@ export function AdminTrackPoolsPage() {
                   <div className="flex items-center gap-3">
                     <StatusBadge status={pool.status} domain="pool" />
                     {delivery?.deliveryStatus === "PENDING" && (
-                      <Button size="sm" isLoading={startTransit.busyWith === delivery._id} onClick={() => {
+                      <Button size="sm" isLoading={startTransit.busyWith === delivery._id} disabled={startTransit.isBusy} onClick={() => {
                         setActedOn(pool._id);
                         startTransit.run(delivery._id);
                       }}>

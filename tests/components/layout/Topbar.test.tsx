@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Topbar } from "@/components/layout/Topbar";
 import { useAuth } from "@/context/AuthContext";
 import { useNotifications } from "@/context/NotificationsContext";
+import { ApiError } from "@/lib/http";
 import type { Panel } from "@/lib/panel";
 import type { AppNotification, AppUser } from "@/types/domain";
 import { authValue, makeUser } from "../../fixtures/auth";
@@ -109,5 +110,19 @@ describe("Topbar account button", () => {
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
 
     expect(screen.getByText("profile page")).toBeInTheDocument();
+  });
+});
+
+describe("Topbar sign out", () => {
+  it("says so when the server couldn't be told, since the user is still signed in", async () => {
+    const logout = vi.fn().mockRejectedValue(new ApiError("Couldn't reach the server.", 0));
+    renderTopbar("retailer");
+    mockedUseAuth.mockReturnValue(authValue(makeUser(), { logout }));
+
+    await userEvent.click(accountButton());
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You're still signed in. Couldn't reach the server.");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 });

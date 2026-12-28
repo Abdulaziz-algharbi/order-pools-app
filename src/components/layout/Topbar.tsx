@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { apiErrorMessage } from "@/lib/http";
 import { useAuth } from "@/context/AuthContext";
 import { Avatar } from "@/components/domain/Avatar";
 import { useNotifications } from "@/context/NotificationsContext";
@@ -52,6 +54,20 @@ export function Topbar({
   const displayName = user
     ? user.companyName || `${user.firstName} ${user.lastName}`
     : "";
+
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const handleLogout = async () => {
+    setSigningOut(true);
+    setLogoutError(null);
+    try {
+      await logout();
+    } catch (e) {
+      setLogoutError(apiErrorMessage(e, "Please try again."));
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const handleNotificationClick = (n: AppNotification) => {
     setNotifOpen(false);
@@ -176,11 +192,13 @@ export function Topbar({
               ))}
               <button
                 type="button"
-                onClick={logout}
-                className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                onClick={handleLogout}
+                disabled={signingOut}
+                className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
               >
-                <LogOutIcon className="h-4 w-4" /> Sign out
+                <LogOutIcon className="h-4 w-4" /> {signingOut ? "Signing out…" : "Sign out"}
               </button>
+              {logoutError && <ErrorText className="px-4 py-2">{`You're still signed in. ${logoutError}`}</ErrorText>}
             </div>
           )}
         </div>

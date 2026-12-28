@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createAddress, joinPool } from "@/services/api";
 import { loadState } from "@/hooks/loadState";
 import { ErrorText } from "@/components/ui/ErrorText";
@@ -18,25 +18,31 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { formatNumber } from "@/lib/utils";
 import { allowedJoinQuantities } from "@/lib/pool-pricing";
 import { apiErrorMessage } from "@/lib/http";
+import type { Pool } from "@/types/domain";
 
 export function PoolDetailPage() {
   const { poolId } = useParams<{ poolId: string }>();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const poolQuery = useQuery(queries.pool(poolId!));
   const pool = poolQuery.data;
   const { isLoading, error, retry } = loadState(poolQuery);
 
-  const [joinOpen, setJoinOpen] = useState(false);
+  // The pool as it was when the join dialog opened; null while it's closed.
+  // The page itself keeps refreshing, but what the retailer is choosing (and
+  // will pay) must not change under them. If it's out of date by the time
+  // they continue, the backend refuses it, and they choose again from now.
+  const [joining, setJoining] = useState<Pool | null>(null);
   // Chosen with the LotPicker: always a size the pool accepts, or null.
   const [quantity, setQuantity] = useState<number | null>(null);
-  const addressesQuery = useQuery({ ...queries.addresses(), enabled: joinOpen });
+  const addressesQuery = useQuery({ ...queries.addresses(), enabled: !!joining });
   const addresses = addressesQuery.data ?? [];
   const addressesState = loadState(addressesQuery);
   const [chosenAddressId, setSelectedAddressId] = useState("");
   // The list is newest first; the default is the first address the
   // retailer added, so adding another never redirects a delivery.
-  const selectedAddressId = chosenAddressId || (addresses.at(-1)?._id ?? "");
+  const selectedAddressId = addresses.find((a) => a._id === chosenAddressId)?._id ?? addresses.at(-1)?._id ?? "";
   const [newAddress, setNewAddress] = useState(emptyAddressFields);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -47,12 +53,14 @@ export function PoolDetailPage() {
     return <ErrorState error={error} onRetry={retry} />;
 
   // Exactly the sizes the backend accepts (pool-pricing.ts mirrors its rule).
-  const sizes = allowedJoinQuantities(pool);
+  const offered = joining ?? pool;
+  const sizes = offered.status === "OPEN" ? allowedJoinQuantities(offered) : [];
 
   const openJoinModal = () => {
     setQuantity(null);
     setFormError(null);
-    setJoinOpen(true);
+    setSelectedAddressId("");
+    setJoining(pool);
   };
 
   const handleJoin = async () => {
@@ -82,6 +90,9 @@ export function PoolDetailPage() {
           street: newAddress.street.trim() || undefined,
         });
         addressId = created._id;
+        // Saved now: trying again must not add it a second time.
+        queryClient.setQueryData(queries.addresses().queryKey, (saved = []) => [created, ...saved]);
+        setSelectedAddressId(created._id);
       }
 
       const result = await joinPool({ pool_ref: pool._id, address_ref: addressId, quantity: qty });
@@ -89,6 +100,8 @@ export function PoolDetailPage() {
       window.location.assign(result.checkoutUrl);
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not join this pool."));
+      const { data: latest } = await poolQuery.refetch();
+      if (latest) setJoining(latest);
       setSubmitting(false);
     }
   };
@@ -104,7 +117,7 @@ export function PoolDetailPage() {
           <p className="mb-3 text-sm font-medium text-primary">What happens after the pool is met?</p>
           <p className="text-sm text-slate-500">
             Once the target quantity is reached, the supplier prepares the order and an administrator assigns a
-            delivery. You'll be notified at every step and can track delivery progress from{" "}
+            delivery. You'll be notified when it's assigned, and can follow it until it's delivered in{" "}
             <Link to="/retailer/track" className="text-tertiary hover:underline">
               Track Deliveries
             </Link>
@@ -123,13 +136,13 @@ export function PoolDetailPage() {
       </PoolOverview>
 
       <Modal
-        open={joinOpen}
-        onClose={() => !submitting && !redirecting && setJoinOpen(false)}
+        open={!!joining}
+        onClose={() => !submitting && !redirecting && setJoining(null)}
         title="Join this pool"
-        description={`Retailers join in lots of ${formatNumber(pool.minimumContribution)} ${pool.unit.toLowerCase()}.`}
+        description={`Retailers join in lots of ${formatNumber(offered.minimumContribution)} ${offered.unit.toLowerCase()}.`}
         footer={
           <>
-            <Button variant="outline" onClick={() => setJoinOpen(false)} disabled={submitting || redirecting}>
+            <Button variant="outline" onClick={() => setJoining(null)} disabled={submitting || redirecting}>
               Cancel
             </Button>
             <Button
@@ -146,7 +159,7 @@ export function PoolDetailPage() {
           {sizes.length === 0 ? (
             <p className="text-sm text-slate-600">Nothing is free to join in this pool right now.</p>
           ) : (
-            <LotPicker pool={pool} onChange={setQuantity} />
+            <LotPicker key={offered.currentQuantity} pool={offered} onChange={setQuantity} />
           )}
 
           <FieldWrapper label="Delivery address" htmlFor="join-address" required>

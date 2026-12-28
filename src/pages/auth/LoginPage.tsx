@@ -2,9 +2,9 @@ import { Button } from "@/components/ui/Button";
 import { FieldWrapper, Input } from "@/components/ui/Field";
 import { useAuth } from "@/context/AuthContext";
 import { apiErrorMessage } from "@/lib/http";
-import { defaultPanelFor } from "@/lib/panel";
+import { landingPath } from "@/lib/panel";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 
 export function LoginPage() {
   const { user, login, isLoading } = useAuth();
@@ -13,9 +13,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const asked = useLocation().state as { from?: unknown; userId?: string } | null;
+
   if (!isLoading && user) {
-    const panel = defaultPanelFor(user);
-    return <Navigate to={panel ? `/${panel}` : "/login"} replace />;
+    return <Navigate to={landingPath(user, asked)} replace />;
   }
 
   const handleSubmit = async (e: FormEvent) => {

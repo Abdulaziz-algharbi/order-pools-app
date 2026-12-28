@@ -67,8 +67,9 @@ export function AdminPayoutsPage() {
         ...(status !== target.status ? { status } : {}),
         ...(transactionReference.trim() ? { transactionReference: transactionReference.trim() } : {}),
       });
+      // Before closing, so editing again starts from what was saved.
+      await payoutsQuery.refetch();
       setTarget(null);
-      void payoutsQuery.refetch();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not update payout."));
     } finally {

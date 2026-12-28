@@ -63,30 +63,21 @@ export function poolProgress(current: number, target: number): number {
   return Math.min(100, Math.round((current / target) * 100));
 }
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-
-// Mirrors PoolParticipantController.delete()'s own guard exactly (see
-// pool.participants.controller.ts): a participant may withdraw while the
-// pool is still OPEN (backing out before it commits), once it's COMPLETED
-// (fully delivered), or 7+ days after it was CANCELLED (a grace period for
-// refund/dispute handling). Any other pool status blocks it.
-export function canWithdrawFromPool(pool: { status: string; updatedAt: string }): boolean {
-  if (pool.status === "OPEN" || pool.status === "COMPLETED") return true;
-  if (pool.status !== "CANCELLED") return false;
-  return Date.now() - new Date(pool.updatedAt).getTime() >= SEVEN_DAYS_MS;
-}
-
-// Still holding quantity in the pool — on an OPEN pool only these can
-// leave. Anything else (withdrawn, failed) already has, and the backend
-// would delete the record itself instead of withdrawing it.
+// Still holding quantity in the pool. Any other join (withdrawn, failed)
+// has nothing left to leave.
 const ACTIVE_JOIN_STATUSES: PoolParticipant["status"][] = ["PENDING_PAYMENT", "WAITING"];
 
+/**
+ * Whether a retailer can still back out, with a refund if they paid: only
+ * while the pool is OPEN. The backend also accepts DELETE /participants on
+ * a delivered or long-cancelled pool, but there it erases the record of
+ * the join instead, so it's never offered as "leaving".
+ */
 export function canLeaveJoin(
   participant: Pick<PoolParticipant, "status">,
-  pool: { status: string; updatedAt: string },
+  pool: Pick<Pool, "status">,
 ): boolean {
-  if (pool.status === "OPEN") return ACTIVE_JOIN_STATUSES.includes(participant.status);
-  return canWithdrawFromPool(pool);
+  return pool.status === "OPEN" && ACTIVE_JOIN_STATUSES.includes(participant.status);
 }
 
 const REFUND_STATUSES: Payment["status"][] = ["REFUND_PENDING", "REFUNDED", "REFUND_FAILED"];

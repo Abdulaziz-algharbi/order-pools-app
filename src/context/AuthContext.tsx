@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ApiError } from "@/lib/http";
 import type { AppUser } from "@/types/domain";
 import {
   fetchCurrentUser,
@@ -24,7 +25,9 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (input: RegisterInput) => Promise<void>;
-  logout: () => void;
+  /** Rejects when the server couldn't be told: the session still exists,
+   *  so the user stays signed in and has to be told. */
+  logout: () => Promise<void>;
   /** Re-reads the signed-in account from `/auth/me` — for when its roles
    *  may have changed server-side mid-session (e.g. an approved supplier
    *  request). The backend already applies the new roles by itself: this
@@ -77,12 +80,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }, []);
 
-  const logout = useCallback(() => {
-    apiLogout().catch(() => {
-      // Best-effort — reflect signed-out state locally regardless; the
-      // backend clears its cookies on success, and a stale cookie left
-      // behind by a failed call is harmless (it just fails auth next use).
-    });
+  // Only the server can end the session (its cookies are httpOnly). Showing
+  // "signed out" after a failed call would be a lie: a reload, or the next
+  // person at this computer, would be signed in again.
+  const logout = useCallback(async () => {
+    try {
+      await apiLogout();
+    } catch (error) {
+      const alreadyOver = error instanceof ApiError && error.status === 401;
+      if (!alreadyOver) throw error;
+    }
     setUser(null);
   }, []);
 

@@ -28,10 +28,14 @@ describe("loadState", () => {
     const { result } = renderHook(() => usePage(flaky, async () => 2));
     await waitFor(() => expect(result.current.state.isSettled).toBe(true));
 
-    await act(async () => void (await result.current.first.refetch()));
+    await act(async () => {
+      await result.current.first.refetch();
+      // React Query tells the page a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
 
     expect(flaky).toHaveBeenCalledTimes(2);
     expect(result.current.first.data).toBe(1);
-    expect(result.current.state.error).toBeNull();
+    expect(result.current.state).toMatchObject({ error: null, isSettled: false });
   });
 });

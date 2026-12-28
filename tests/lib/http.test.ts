@@ -143,10 +143,62 @@ describe("request() — request/response shape", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(0);
+    expect((error as ApiError).message).toBe("Couldn't reach the server. Check your connection and try again.");
+  });
+
+  it("says something useful for an error page that isn't ours", async () => {
+    server.use(http.get(`${API}/pools`, () => new HttpResponse("<html>Bad Gateway</html>", { status: 502 })));
+
+    await expect(request("/pools")).rejects.toMatchObject({
+      status: 502,
+      message: "The server had a problem. Please try again in a moment.",
+    });
+  });
+
+  // The action may have worked: "try again" could do it twice.
+  it("gives up a little after CloudFront does, and says to check rather than to repeat", async () => {
+    let limit = 0;
+    class SilentServer {
+      timeout = 0;
+      ontimeout = () => {};
+      open() {}
+      setRequestHeader() {}
+      send() {
+        limit = this.timeout;
+        this.ontimeout();
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", SilentServer);
+
+    await expect(request("/participants", { method: "POST" })).rejects.toMatchObject({
+      status: 0,
+      message: "The server took too long to answer. Reload the page to see whether it worked.",
+    });
+    expect(limit).toBe(65_000);
+    vi.unstubAllGlobals();
   });
 });
 
 describe("request() — silent refresh on 401", () => {
+  // The refresh cookie is still good, so the session isn't over.
+  it.each([
+    ["can't be reached", () => HttpResponse.error(), 0],
+    ["is broken", () => new HttpResponse(null, { status: 503 }), 503],
+    ["is busy", () => HttpResponse.json({ message: "Too many requests" }, { status: 429 }), 429],
+  ])("keeps the session when the refresh %s, and says that instead of the 401", async (_name, answer, status) => {
+    const onExpired = vi.fn();
+    window.addEventListener("order-pool:session-expired", onExpired);
+    server.use(
+      http.post(`${API}/auth/logout`, () => HttpResponse.json({ message: "expired" }, { status: 401 })),
+      http.post(`${API}/auth/refresh`, answer),
+    );
+
+    await expect(request("/auth/logout", { method: "POST" })).rejects.toMatchObject({ status });
+    window.removeEventListener("order-pool:session-expired", onExpired);
+
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
   it("refreshes via the refresh cookie and retries the original request once", async () => {
     let meCalls = 0;
     let refreshBody: string | null = "unset";

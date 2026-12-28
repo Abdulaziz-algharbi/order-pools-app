@@ -99,8 +99,8 @@ export function TrackDeliveryPage() {
 
                   {pool.status === "CANCELLED" ? (
                     <p className="text-sm text-slate-500">
-                      This pool was cancelled before reaching its target. Any payment made has been refunded or is
-                      being processed.
+                      This pool was cancelled, so there's no delivery. What you paid is refunded; My Joins shows how that
+                      stands.
                     </p>
                   ) : (
                     <div className="flex items-center">

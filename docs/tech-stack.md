@@ -30,7 +30,7 @@ No component library, no state-management library, no CSS-in-JS. Tests: Vitest +
 
 **No component library** (shadcn/ui, MUI, etc.): the UI kit in `src/components/ui/` is small, hand-built, and directly matches the design system's tokens rather than adapting a third-party theme.
 
-**No global state library** (Redux, Zustand, etc.): auth is the only cross-cutting state and lives in a single `AuthContext`; everything else is page-local `useState`/`useFetch` against the real API. If server-state complexity (caching, revalidation, request de-duplication) grows enough to justify it, introducing a data-fetching library (e.g. TanStack Query) is a contained change, isolated to `useFetch`'s call sites — nothing about the current design blocks that later.
+**React Query for server data, no other state library** (Redux, Zustand, etc.): nearly everything the app shows belongs to the server, so it lives in one cache (`@tanstack/react-query`) that pages share and that is read again after every action. What's global in the browser itself (who is signed in, the open panel's notifications) is a React Context; the rest is page-local `useState`. How to use it: `CLAUDE.md`, "Data: reading and changing it".
 
 ## Backend integration
 

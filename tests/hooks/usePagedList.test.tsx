@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "../render";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { usePagedList } from "@/hooks/usePagedList";
 
@@ -29,6 +29,29 @@ describe("usePagedList", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(fetcher).toHaveBeenCalledWith(1);
+  });
+
+  // Back from a search with one page of results to page 3 of everything:
+  // while that loads, the search's page count says nothing about it.
+  it("stays on the asked page while other results are still shown", async () => {
+    const pages: Record<string, number> = { rice: 1, "": 3 };
+    const { result } = renderHook(
+      () => {
+        const search = new URLSearchParams(useLocation().search).get("search") ?? "";
+        const list = usePagedList((page) => ({
+          queryKey: ["test", search, page],
+          queryFn: async () => ({ items: [`${search}${page}`], total: 1, page, pageCount: pages[search] }),
+        }));
+        return { list, navigate: useNavigate() };
+      },
+      { wrapper: at("/x?search=rice") },
+    );
+    await waitFor(() => expect(result.current.list.items).toEqual(["rice1"]));
+
+    act(() => void result.current.navigate("/x?page=3"));
+
+    await waitFor(() => expect(result.current.list.isLoading).toBe(false));
+    expect(result.current.list.items).toEqual(["3"]);
   });
 
   it("keeps the rest of the URL when the page changes", async () => {

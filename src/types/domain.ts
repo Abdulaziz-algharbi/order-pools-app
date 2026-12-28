@@ -197,6 +197,8 @@ export interface Payment {
   thawaniPaymentId?: string | null;
   thawaniRefundId?: string | null;
   status: PaymentStatus;
+  /** Why it is (being) refunded. */
+  refundReason?: "WITHDRAWN" | "POOL_EXPIRED" | "POOL_CANCELLED" | "PAID_LATE" | null;
   /** Set while it has waited too long for the payment provider. */
   attentionAt?: string | null;
   /** Since when it is in this status (or its refund is with the provider). */

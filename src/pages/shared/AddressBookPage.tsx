@@ -80,8 +80,9 @@ export function AddressBookPage() {
       } else {
         await createAddress(input);
       }
+      // Before closing, so editing again starts from what was saved.
+      await addressesQuery.refetch();
       setFormOpen(false);
-      void addressesQuery.refetch();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not save address."));
     } finally {

@@ -65,7 +65,7 @@ export function AdminSuppliersPage() {
   const pendingRequests = (requests ?? []).filter((r) => r.status === "PENDING");
   const pendingRemoveRequests = (removeRequests ?? []).filter((r) => r.status === "PENDING");
   // A notification's ?request=: the supplier request to approve or reject.
-  const linked = useLinkedItem("request", requests && requestsState.isSettled ? pendingRequests.map((r) => r._id) : null);
+  const linked = useLinkedItem("request", requests && loadState(requestsQuery).isSettled ? pendingRequests.map((r) => r._id) : null);
 
   useEffect(() => {
     if (pendingRequests.length === 0) return;

@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Navigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { PageSpinner } from "@/components/ui/Spinner";
 import type { Panel } from "@/lib/panel";
@@ -8,6 +8,10 @@ import { AppShell } from "@/components/layout/AppShell";
 
 export function ProtectedRoute({ role }: { role: Panel }) {
   const { user, isLoading } = useAuth();
+  const location = useLocation();
+  // Who was here before signing out (nobody, for a link opened signed out).
+  const lastUserId = useRef(user?._id);
+  if (user) lastUserId.current = user._id;
   const allowed = !!user && userHasPanel(user, role);
 
   // Opening a panel (by switching, a link, or typing the URL) makes it the
@@ -17,7 +21,7 @@ export function ProtectedRoute({ role }: { role: Panel }) {
   }, [user, allowed, role]);
 
   if (isLoading) return <PageSpinner label="Loading your workspace…" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search, userId: lastUserId.current }} />;
   if (!allowed) {
     const fallback = defaultPanelFor(user);
     return <Navigate to={fallback ? `/${fallback}` : "/login"} replace />;

@@ -1,9 +1,9 @@
 import { ErrorText } from "@/components/ui/ErrorText";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { defaultPanelFor } from "@/lib/panel";
-import { apiErrorMessage } from "@/lib/http";
+import { ApiError, apiErrorMessage } from "@/lib/http";
 import { createUnlinkedAddress } from "@/services/api";
 import { Button } from "@/components/ui/Button";
 import { FieldWrapper, Input } from "@/components/ui/Field";
@@ -35,6 +35,7 @@ export function SignupPage() {
   const [account, setAccount] = useState<AccountFields>(emptyAccountFields);
   const [address, setAddress] = useState<AddressFieldsValue>(emptyAddressFields);
   const [error, setError] = useState<string | null>(null);
+  const savedAddress = useRef<{ key: string; id: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isLoading && user) {
@@ -66,12 +67,18 @@ export function SignupPage() {
 
     setIsSubmitting(true);
     try {
-      const createdAddress = await createUnlinkedAddress({
+      const input = {
         location: address.location.trim(),
         region: address.region.trim(),
         city: address.city.trim(),
         street: address.street.trim() || undefined,
-      });
+      };
+      // Trying again (say, the email was taken) with the same address uses
+      // the one already saved, instead of leaving another behind.
+      const key = JSON.stringify(input);
+      if (savedAddress.current?.key !== key) {
+        savedAddress.current = { key, id: (await createUnlinkedAddress(input))._id };
+      }
       await signup({
         firstName: account.firstName.trim(),
         lastName: account.lastName.trim(),
@@ -79,9 +86,11 @@ export function SignupPage() {
         phoneNumber: account.phoneNumber.trim(),
         companyName: account.companyName.trim(),
         password: account.password,
-        addresses: [createdAddress._id],
+        addresses: [savedAddress.current.id],
       });
     } catch (err) {
+      // No clear answer: the account, with this address, may exist after all.
+      if (!(err instanceof ApiError) || err.status === 0 || err.status >= 500) savedAddress.current = null;
       setError(apiErrorMessage(err, "Could not create your account. Please try again."));
     } finally {
       setIsSubmitting(false);

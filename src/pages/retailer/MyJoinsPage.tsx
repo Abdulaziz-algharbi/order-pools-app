@@ -179,7 +179,11 @@ export function MyJoinsPage() {
         title="Leave this pool?"
         description={
           leaveTarget
-            ? `This releases your ${formatNumber(leaveTarget.participant.quantity)} ${leaveTarget.pool.unit.toLowerCase()} contribution to "${leaveTarget.pool.productName}". Any completed payment will be refunded.`
+            ? `This releases your ${formatNumber(leaveTarget.participant.quantity)} ${leaveTarget.pool.unit.toLowerCase()} contribution to "${leaveTarget.pool.productName}".${
+                leaveTarget.payment?.status === "COMPLETED"
+                  ? " We'll ask the payment provider for a full refund right away; your bank can take a few days to show it."
+                  : ""
+              }`
             : ""
         }
         confirmLabel="Leave pool"

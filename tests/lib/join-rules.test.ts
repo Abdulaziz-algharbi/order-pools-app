@@ -1,29 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { canLeaveJoin, joinBadgeStatus, tracksPoolDelivery } from "@/lib/utils";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const now = new Date().toISOString();
-
 describe("canLeaveJoin", () => {
   it.each(["PENDING_PAYMENT", "WAITING"] as const)("lets an active %s join leave an OPEN pool", (status) => {
-    expect(canLeaveJoin({ status }, { status: "OPEN", updatedAt: now })).toBe(true);
+    expect(canLeaveJoin({ status }, { status: "OPEN" })).toBe(true);
   });
 
-  // The backend would delete the record instead of withdrawing — and a
-  // withdrawn join has nothing left to leave.
   it.each(["WITHDRAWN", "PAYMENT_FAILED", "REFUNDED"] as const)(
     "offers no Leave for a %s join on an OPEN pool",
     (status) => {
-      expect(canLeaveJoin({ status }, { status: "OPEN", updatedAt: now })).toBe(false);
+      expect(canLeaveJoin({ status }, { status: "OPEN" })).toBe(false);
     },
   );
 
-  it("keeps the pool-status rules once the pool is past OPEN", () => {
-    expect(canLeaveJoin({ status: "DELIVERED" }, { status: "COMPLETED", updatedAt: now })).toBe(true);
-    expect(canLeaveJoin({ status: "WAITING" }, { status: "DISTRIBUTING", updatedAt: now })).toBe(false);
-    const cancelledLongAgo = new Date(Date.now() - 8 * DAY_MS).toISOString();
-    expect(canLeaveJoin({ status: "REFUNDED" }, { status: "CANCELLED", updatedAt: cancelledLongAgo })).toBe(true);
-  });
+  // There the backend erases the retailer's record of the order: no refund.
+  it.each(["TARGET_REACHED", "DISTRIBUTING", "COMPLETED", "CANCELLED"] as const)(
+    "offers no Leave once the pool is %s",
+    (status) => {
+      expect(canLeaveJoin({ status: "WAITING" }, { status })).toBe(false);
+      expect(canLeaveJoin({ status: "DELIVERED" }, { status })).toBe(false);
+    },
+  );
 });
 
 describe("tracksPoolDelivery", () => {

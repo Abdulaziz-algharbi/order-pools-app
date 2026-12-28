@@ -47,6 +47,21 @@ export function defaultPanelFor(user: AppUser): Panel | null {
   return panelsFor(user)[0] ?? null;
 }
 
+/**
+ * Where to go once signed in: the page that asked for it (kept by
+ * ProtectedRoute, e.g. a link from an email), if this user may open it and
+ * nobody else was signed in there; otherwise their own panel.
+ */
+export function landingPath(user: AppUser, asked?: { from?: unknown; userId?: string } | null): string {
+  const from = asked?.from;
+  if (typeof from === "string" && (!asked?.userId || asked.userId === user._id)) {
+    const panel = activePanel(from);
+    if (panel && userHasPanel(user, panel)) return from;
+  }
+  const own = defaultPanelFor(user);
+  return own ? `/${own}` : "/login";
+}
+
 // The last-used panel is a per-browser convenience, keyed by user so two
 // accounts sharing a browser don't inherit each other's. Storage can be
 // unavailable (private mode, blocked site data) — then this is a no-op
