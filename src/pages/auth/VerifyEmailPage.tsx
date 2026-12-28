@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 
 type Outcome = { status: "verifying" } | { status: "verified" } | { status: "failed"; message: string };
 
@@ -45,7 +45,7 @@ export function VerifyEmailPage() {
       .catch((e) =>
         setOutcome({
           status: "failed",
-          message: e instanceof ApiError ? e.message : "Could not verify your email address.",
+          message: apiErrorMessage(e, "Could not verify your email address."),
         }),
       );
   }, [token, setSearchParams, refreshUser]);

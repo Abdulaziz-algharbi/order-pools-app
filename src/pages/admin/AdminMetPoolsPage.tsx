@@ -1,46 +1,37 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { LINKED_ITEM_CLASS, linkedItemAttrs, useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
-import { createDelivery, listPools } from "@/services/api";
+import { createDelivery } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useAction } from "@/hooks/useAction";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Spinner";
 import { LayersIcon } from "@/components/ui/icons";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
-import { ApiError } from "@/lib/http";
 import type { Pool } from "@/types/domain";
 
 export function AdminMetPoolsPage() {
   const navigate = useNavigate();
-  const { data: pools, isLoading, error, refetch } = useFetch(() => listPools({ status: "TARGET_REACHED" }), []);
+  const poolsQuery = useQuery(queries.pools({ status: "TARGET_REACHED" }));
+  const pools = poolsQuery.data;
+  const { isLoading, isSettled, error, retry } = loadState(poolsQuery);
 
   // A notification's ?pool=: the full pool to start delivering.
-  const linked = useLinkedItem("pool", isLoading || error ? null : (pools ?? []).map((p) => p._id));
+  const linked = useLinkedItem("pool", !isSettled || error ? null : (pools ?? []).map((p) => p._id));
 
   const [activePool, setActivePool] = useState<Pool | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleStartDelivery = async () => {
-    if (!activePool) return;
-    setSubmitting(true);
-    setFormError(null);
-    try {
-      await createDelivery(activePool._id);
-      setActivePool(null);
-      refetch();
-    } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not start delivery.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const startDelivery = useAction(createDelivery, {
+    failed: "Could not start delivery.",
+    onDone: () => setActivePool(null),
+  });
 
   return (
     <div>
@@ -57,7 +48,7 @@ export function AdminMetPoolsPage() {
       )}
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -89,7 +80,10 @@ export function AdminMetPoolsPage() {
                   <Button size="sm" variant="outline" onClick={() => navigate(`/admin/pools/${pool._id}`)}>
                     View details
                   </Button>
-                  <Button size="sm" onClick={() => setActivePool(pool)}>
+                  <Button size="sm" onClick={() => {
+                      startDelivery.reset();
+                      setActivePool(pool);
+                    }}>
                     Start delivery
                   </Button>
                 </div>
@@ -99,24 +93,15 @@ export function AdminMetPoolsPage() {
         </div>
       )}
 
-      <Modal
+      <ConfirmDialog
         open={!!activePool}
         onClose={() => setActivePool(null)}
         title="Start delivery"
         description={activePool ? `Begin distributing ${activePool.productName} to participating retailers.` : ""}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setActivePool(null)} disabled={submitting}>
-              Cancel
-            </Button>
-            <Button onClick={handleStartDelivery} isLoading={submitting}>
-              Start delivery
-            </Button>
-          </>
-        }
-      >
-        {formError && <p className="text-sm text-red-600">{formError}</p>}
-      </Modal>
+        confirmLabel="Start delivery"
+        action={startDelivery}
+        onConfirm={() => activePool && startDelivery.run(activePool._id)}
+      />
     </div>
   );
 }

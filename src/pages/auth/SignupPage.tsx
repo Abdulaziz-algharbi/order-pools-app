@@ -1,8 +1,9 @@
+import { ErrorText } from "@/components/ui/ErrorText";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { defaultPanelFor } from "@/lib/panel";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import { createUnlinkedAddress } from "@/services/api";
 import { Button } from "@/components/ui/Button";
 import { FieldWrapper, Input } from "@/components/ui/Field";
@@ -81,7 +82,7 @@ export function SignupPage() {
         addresses: [createdAddress._id],
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create your account. Please try again.");
+      setError(apiErrorMessage(err, "Could not create your account. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -138,7 +139,7 @@ export function SignupPage() {
               <AddressFields value={address} onChange={setAddress} />
             </div>
 
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            <ErrorText>{error}</ErrorText>
             <Button type="submit" className="w-full" isLoading={isSubmitting}>
               Create account
             </Button>

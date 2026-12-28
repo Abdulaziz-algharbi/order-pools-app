@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { usePagedList } from "@/hooks/usePagedList";
-import { listPoolsPage } from "@/services/api";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PoolCard } from "@/components/domain/PoolCard";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -28,8 +28,8 @@ export function PoolsBrowsePage() {
     goToPage,
     isLoading,
     error,
-    refetch,
-  } = usePagedList((n) => listPoolsPage({ status: "OPEN", search }, n, PAGE_SIZE), [search]);
+    retry,
+  } = usePagedList((n) => queries.poolsPage({ status: "OPEN", search }, n, PAGE_SIZE));
 
   // The input follows the URL when that changes by itself (Back, Forward).
   useEffect(() => {
@@ -78,7 +78,7 @@ export function PoolsBrowsePage() {
       </div>
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (

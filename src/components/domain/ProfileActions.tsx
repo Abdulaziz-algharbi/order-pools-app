@@ -1,15 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { listSupplierRemoveRequests } from "@/services/api";
+import { queries } from "@/services/queries";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { Modal } from "@/components/ui/Modal";
 import { FieldWrapper, Input, Textarea } from "@/components/ui/Field";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 
 interface EditForm {
   firstName: string;
@@ -37,10 +37,7 @@ export function ProfileActions({ addressesPath, canRemoveAccount = true }: Profi
   // removal request (role-scoped server-side to the caller's own) so
   // filing a second one while one is open is blocked in the UI too, not
   // just by the backend's 409.
-  const { data: removeRequests, refetch: refetchRemoveRequests } = useFetch(
-    () => (isSupplier ? listSupplierRemoveRequests() : Promise.resolve([])),
-    [isSupplier],
-  );
+  const { data: removeRequests, refetch: refetchRemoveRequests } = useQuery({ ...queries.supplierRemoveRequests(), enabled: isSupplier });
   const pendingRemoval = removeRequests?.find((r) => r.status === "PENDING");
 
   const [editOpen, setEditOpen] = useState(false);
@@ -89,7 +86,7 @@ export function ProfileActions({ addressesPath, canRemoveAccount = true }: Profi
       });
       setEditOpen(false);
     } catch (e) {
-      setEditError(e instanceof ApiError ? e.message : "Could not update profile.");
+      setEditError(apiErrorMessage(e, "Could not update profile."));
     } finally {
       setSaving(false);
     }
@@ -112,7 +109,7 @@ export function ProfileActions({ addressesPath, canRemoveAccount = true }: Profi
         refetchRemoveRequests();
       }
     } catch (e) {
-      setRemoveError(e instanceof ApiError ? e.message : "Could not submit request.");
+      setRemoveError(apiErrorMessage(e, "Could not submit request."));
     } finally {
       setRemoving(false);
     }

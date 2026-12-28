@@ -1,7 +1,8 @@
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { listMyParticipants, listPools } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { queries } from "@/services/queries";
 import { useNotifications } from "@/context/NotificationsContext";
+import { loadState } from "@/hooks/loadState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { PoolCard } from "@/components/domain/PoolCard";
@@ -16,13 +17,10 @@ import { poolProgress } from "@/lib/utils";
 export function RetailerDashboard() {
   const { user } = useAuth();
 
-  const { data: participants } = useFetch(() => listMyParticipants(), []);
-  const {
-    data: pools,
-    isLoading: poolsLoading,
-    error: poolsError,
-    refetch,
-  } = useFetch(() => listPools({ status: "OPEN" }), []);
+  const { data: participants } = useQuery(queries.myParticipants());
+  const poolsQuery = useQuery(queries.pools({ status: "OPEN" }));
+  const pools = poolsQuery.data;
+  const { isLoading, error, retry } = loadState(poolsQuery);
   const { notifications, unreadCount, isRead, openNotification } = useNotifications();
 
   const activeJoinCount = (participants ?? []).filter((p) => p.status !== "WITHDRAWN").length;
@@ -41,7 +39,7 @@ export function RetailerDashboard() {
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Pools joined</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{activeJoinCount}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{participants ? activeJoinCount : "—"}</p>
           </CardContent>
         </Card>
         <Card>
@@ -68,9 +66,9 @@ export function RetailerDashboard() {
             </LinkButton>
           }
         />
-        {poolsError ? (
-          <ErrorState onRetry={refetch} />
-        ) : poolsLoading ? (
+        {error ? (
+          <ErrorState error={error} onRetry={retry} />
+        ) : isLoading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-64 w-full" />

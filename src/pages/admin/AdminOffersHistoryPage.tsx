@@ -1,5 +1,5 @@
 import { usePagedList } from "@/hooks/usePagedList";
-import { listOffersPage } from "@/services/api";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,8 +14,8 @@ import type { ProductOffer } from "@/types/domain";
 const OFFERS_HISTORY_PAGE_SIZE = 20;
 
 export function AdminOffersHistoryPage() {
-  const { items, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
-    listOffersPage({ status: ["APPROVED", "REJECTED"] }, n, OFFERS_HISTORY_PAGE_SIZE),
+  const { items, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
+    queries.offersPage({ status: ["APPROVED", "REJECTED"] }, n, OFFERS_HISTORY_PAGE_SIZE),
   );
 
   const columns: Column<ProductOffer>[] = [
@@ -53,7 +53,7 @@ export function AdminOffersHistoryPage() {
     <div>
       <PageHeader title="Offers History" description="Previously approved or rejected supplier offers." />
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <>
           <DataTable

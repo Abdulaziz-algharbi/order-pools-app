@@ -1,5 +1,6 @@
-import { useFetch } from "@/hooks/useFetch";
-import { listRetailers } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -7,7 +8,9 @@ import { formatDate } from "@/lib/utils";
 import type { AppUser } from "@/types/domain";
 
 export function AdminRetailersPage() {
-  const { data: retailers, isLoading, error, refetch } = useFetch(() => listRetailers(), []);
+  const retailersQuery = useQuery(queries.retailers());
+  const retailers = retailersQuery.data;
+  const { isLoading, error, retry } = loadState(retailersQuery);
 
   const columns: Column<AppUser>[] = [
     {
@@ -29,7 +32,7 @@ export function AdminRetailersPage() {
     <div>
       <PageHeader title="Retailers" description="All retailers registered on the platform." />
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <DataTable
           columns={columns}

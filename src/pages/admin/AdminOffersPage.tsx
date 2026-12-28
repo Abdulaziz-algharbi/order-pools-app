@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { LINKED_ITEM_CLASS, linkedItemAttrs, useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
-import { approveOffer, getUserById, listOffers, reviewOffer } from "@/services/api";
+import { approveOffer, getUserById, reviewOffer } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ImageGallery } from "@/components/domain/ImageGallery";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -44,13 +47,12 @@ function termsErrorsFrom(error: unknown): Partial<Record<TermsField, string>> | 
 }
 
 export function AdminOffersPage() {
-  const { data: offers, isLoading, error, refetch } = useFetch(
-    () => listOffers({ status: ["PENDING", "NEGOTIATION"] }),
-    [],
-  );
+  const offersQuery = useQuery(queries.offers({ status: ["PENDING", "NEGOTIATION"] }));
+  const offers = offersQuery.data;
+  const { isLoading, isSettled, error, retry } = loadState(offersQuery);
   const [supplierNames, setSupplierNames] = useState<Map<string, string>>(new Map());
   // A notification's ?offer=: the offer to review.
-  const linked = useLinkedItem("offer", isLoading || error ? null : (offers ?? []).map((o) => o._id));
+  const linked = useLinkedItem("offer", !isSettled || error ? null : (offers ?? []).map((o) => o._id));
 
   useEffect(() => {
     if (!offers || offers.length === 0) return;
@@ -144,11 +146,11 @@ export function AdminOffersPage() {
         await reviewOffer(activeOffer._id, { status: decision, adminComment });
       }
       close();
-      refetch();
+      void offersQuery.refetch();
     } catch (e) {
       // The offer changed meanwhile: get its new version, so reopening the
       // dialog shows it.
-      if (e instanceof ApiError && e.status === 409) refetch();
+      if (e instanceof ApiError && e.status === 409) void offersQuery.refetch();
       const onFields = decision === "APPROVED" ? termsErrorsFrom(e) : null;
       if (onFields) setServerErrors(onFields);
       else setFormError(apiErrorMessage(e, "Could not process this decision."));
@@ -190,7 +192,7 @@ export function AdminOffersPage() {
       )}
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -279,7 +281,7 @@ export function AdminOffersPage() {
 
       <Modal
         open={!!activeOffer && !!decision}
-        onClose={close}
+        onClose={() => !submitting && close()}
         title={decision ? decisionCopy[decision].title : ""}
         description={decision ? decisionCopy[decision].description : ""}
         footer={
@@ -359,7 +361,7 @@ export function AdminOffersPage() {
               <Textarea id="admin-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} />
             </FieldWrapper>
           )}
-          {formError && <p className="text-sm text-red-600">{formError}</p>}
+          <ErrorText>{formError}</ErrorText>
         </div>
       </Modal>
     </div>

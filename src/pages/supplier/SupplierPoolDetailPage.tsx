@@ -1,16 +1,19 @@
 import { Link, useParams } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
-import { getPool } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PoolOverview } from "@/components/domain/PoolOverview";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { ErrorState } from "@/components/ui/ErrorState";
 
 export function SupplierPoolDetailPage() {
   const { poolId } = useParams<{ poolId: string }>();
-  const { data: pool, isLoading, error, refetch } = useFetch(() => getPool(poolId!), [poolId]);
+  const poolQuery = useQuery(queries.pool(poolId!));
+  const pool = poolQuery.data;
+  const { isLoading, error, retry } = loadState(poolQuery);
 
   if (isLoading) return <PageSpinner label="Loading pool details…" />;
-  if (error || !pool) return <ErrorState title="Pool not found" onRetry={refetch} />;
+  if (error || !pool) return <ErrorState error={error} onRetry={retry} />;
 
   return (
     <div className="mx-auto max-w-4xl">

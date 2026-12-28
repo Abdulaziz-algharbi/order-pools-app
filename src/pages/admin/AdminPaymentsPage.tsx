@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
-import { confirmRefund, getUserById, listPayments, listPools, retryRefund } from "@/services/api";
+import { confirmRefund, getUserById, retryRefund } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -20,8 +22,11 @@ import type { Payment } from "@/types/domain";
 // confirming one completed is a deliberate manual admin action rather
 // than an automatic poll (see thawani.gateway.ts).
 export function AdminPaymentsPage() {
-  const { data: payments, isLoading, error, refetch } = useFetch(() => listPayments(), []);
-  const { data: pools } = useFetch(() => listPools(), []);
+  const paymentsQuery = useQuery(queries.payments());
+  const payments = paymentsQuery.data;
+  const poolsQuery = useQuery(queries.pools());
+  const pools = poolsQuery.data;
+  const { isLoading, isSettled, error, retry } = loadState(paymentsQuery, poolsQuery);
   const [userNames, setUserNames] = useState<Map<string, string>>(new Map());
   const [actionId, setActionId] = useState<string | null>(null);
   // Why the last retry/confirm was refused (the payment provider's own
@@ -31,7 +36,7 @@ export function AdminPaymentsPage() {
   // ?payment=<id>: the refund to retry, or a payment to look into.
   const linked = useLinkedItem(
     "payment",
-    isLoading || error ? null : (payments ?? []).filter((p) => p.status === "REFUND_FAILED" || p.attentionAt).map((p) => p._id),
+    !isSettled || error ? null : (payments ?? []).filter((p) => p.status === "REFUND_FAILED" || p.attentionAt).map((p) => p._id),
   );
 
   useEffect(() => {
@@ -57,7 +62,7 @@ export function AdminPaymentsPage() {
     } finally {
       setActionId(null);
       // Even a refused one: its status may have changed under us.
-      refetch();
+      void paymentsQuery.refetch();
     }
   };
 
@@ -130,7 +135,7 @@ export function AdminPaymentsPage() {
       )}
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <DataTable
           columns={columns}

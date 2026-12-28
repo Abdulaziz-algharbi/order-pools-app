@@ -1,5 +1,6 @@
-import { useFetch } from "@/hooks/useFetch";
-import { listPayouts, listPools } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -12,8 +13,11 @@ import type { SupplierPayout } from "@/types/domain";
 // own offers (see supplier.payouts.controller.ts) — no client-side
 // filtering needed.
 export function SupplierPayoutsPage() {
-  const { data: payouts, isLoading, error, refetch } = useFetch(() => listPayouts(), []);
-  const { data: pools } = useFetch(() => listPools(), []);
+  const payoutsQuery = useQuery(queries.payouts());
+  const payouts = payoutsQuery.data;
+  const poolsQuery = useQuery(queries.pools());
+  const pools = poolsQuery.data;
+  const { isLoading, error, retry } = loadState(payoutsQuery, poolsQuery);
 
   const poolName = (poolId: string) => (pools ?? []).find((p) => p._id === poolId)?.productName ?? poolId;
 
@@ -35,7 +39,7 @@ export function SupplierPayoutsPage() {
       <PageHeader title="Payouts" description="What you're owed for completed pools, and their payment status." />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <DataTable
           columns={columns}

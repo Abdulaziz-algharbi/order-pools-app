@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
-import { getUserById, listComplaints, respondToComplaint } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { getUserById, respondToComplaint } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
+import { useAction } from "@/hooks/useAction";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,7 +17,9 @@ import { AlertIcon } from "@/components/ui/icons";
 import type { Complaint, ComplaintStatus } from "@/types/domain";
 
 export function AdminComplaintsPage() {
-  const { data: complaints, isLoading, error, refetch } = useFetch(() => listComplaints(), []);
+  const complaintsQuery = useQuery(queries.complaints());
+  const complaints = complaintsQuery.data;
+  const { isLoading, error, retry } = loadState(complaintsQuery);
   const [creatorNames, setCreatorNames] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
@@ -30,30 +35,26 @@ export function AdminComplaintsPage() {
   const [activeComplaint, setActiveComplaint] = useState<Complaint | null>(null);
   const [resolution, setResolution] = useState("");
   const [status, setStatus] = useState<ComplaintStatus>("RESOLVED");
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const respond = useAction(
+    (input: { id: string; resolution: string; status: ComplaintStatus }) =>
+      respondToComplaint(input.id, { resolution: input.resolution, status: input.status }),
+    { failed: "Could not send the response.", onDone: () => setActiveComplaint(null) },
+  );
 
   const openRespond = (c: Complaint) => {
     setActiveComplaint(c);
     setResolution(c.resolution ?? "");
     setStatus(c.status === "OPEN" ? "UNDER REVIEW" : c.status);
-    setFormError(null);
+    respond.reset();
   };
 
-  const handleRespond = async () => {
+  const handleRespond = () => {
     if (!activeComplaint) return;
     if (!resolution.trim()) {
-      setFormError("A response is required.");
+      respond.refuse("A response is required.");
       return;
     }
-    setSubmitting(true);
-    try {
-      await respondToComplaint(activeComplaint._id, { resolution: resolution.trim(), status });
-      setActiveComplaint(null);
-      refetch();
-    } finally {
-      setSubmitting(false);
-    }
+    respond.run({ id: activeComplaint._id, resolution: resolution.trim(), status });
   };
 
   return (
@@ -61,7 +62,7 @@ export function AdminComplaintsPage() {
       <PageHeader title="Complaints" description="Complaints submitted by retailers and suppliers, awaiting or under review." />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -102,15 +103,15 @@ export function AdminComplaintsPage() {
 
       <Modal
         open={!!activeComplaint}
-        onClose={() => setActiveComplaint(null)}
+        onClose={() => !respond.isBusy && setActiveComplaint(null)}
         title="Respond to complaint"
         description={activeComplaint?.title}
         footer={
           <>
-            <Button variant="outline" onClick={() => setActiveComplaint(null)} disabled={submitting}>
+            <Button variant="outline" onClick={() => setActiveComplaint(null)} disabled={respond.isBusy}>
               Cancel
             </Button>
-            <Button onClick={handleRespond} isLoading={submitting}>
+            <Button onClick={handleRespond} isLoading={respond.isBusy}>
               Send response
             </Button>
           </>
@@ -123,8 +124,8 @@ export function AdminComplaintsPage() {
               <option value="RESOLVED">Resolved</option>
             </Select>
           </FieldWrapper>
-          <FieldWrapper label="Response" htmlFor="resolution" error={formError ?? undefined} required>
-            <Textarea id="resolution" rows={4} value={resolution} onChange={(e) => setResolution(e.target.value)} hasError={!!formError} />
+          <FieldWrapper label="Response" htmlFor="resolution" error={respond.error ?? undefined} required>
+            <Textarea id="resolution" rows={4} value={resolution} onChange={(e) => setResolution(e.target.value)} hasError={!!respond.error} />
           </FieldWrapper>
         </div>
       </Modal>

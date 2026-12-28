@@ -1,6 +1,8 @@
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { listComplaints, listOffers, listPools, listSupplierRequests } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { queries } from "@/services/queries";
+import { loadState } from "@/hooks/loadState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -10,19 +12,18 @@ import { Skeleton } from "@/components/ui/Spinner";
 export function AdminDashboard() {
   const { user } = useAuth();
 
-  const { data: offers, isLoading: offersLoading } = useFetch(
-    () => listOffers({ status: ["PENDING", "NEGOTIATION"] }),
-    [],
-  );
-  const { data: complaints, isLoading: complaintsLoading } = useFetch(
-    () => listComplaints({ status: ["OPEN", "UNDER REVIEW"] }),
-    [],
-  );
-  const { data: metPools, isLoading: metLoading } = useFetch(() => listPools({ status: "TARGET_REACHED" }), []);
-  const { data: requests, isLoading: requestsLoading } = useFetch(() => listSupplierRequests(), []);
+  const offersQuery = useQuery(queries.offers({ status: ["PENDING", "NEGOTIATION"] }));
+  const complaintsQuery = useQuery(queries.complaints({ status: ["OPEN", "UNDER REVIEW"] }));
+  const metPoolsQuery = useQuery(queries.pools({ status: "TARGET_REACHED" }));
+  const requestsQuery = useQuery(queries.supplierRequests());
+  const offers = offersQuery.data;
+  const complaints = complaintsQuery.data;
+  const metPools = metPoolsQuery.data;
+  const requests = requestsQuery.data;
+  // All or nothing: a count that couldn't be loaded must not look like 0.
+  const { isLoading, error, retry } = loadState(offersQuery, complaintsQuery, metPoolsQuery, requestsQuery);
 
   const pendingRequests = (requests ?? []).filter((r) => r.status === "PENDING");
-  const isLoading = offersLoading || complaintsLoading || metLoading || requestsLoading;
 
   const attentionItems = [
     {
@@ -58,7 +59,9 @@ export function AdminDashboard() {
         description="Here's what requires your attention right now."
       />
 
-      {isLoading ? (
+      {error ? (
+        <ErrorState error={error} onRetry={retry} />
+      ) : isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-32 w-full" />
@@ -85,11 +88,13 @@ export function AdminDashboard() {
       <section>
         <PageHeader title="Recent supplier offers" />
         <Card className="overflow-hidden p-0">
-          {(offers ?? []).length === 0 ? (
+          {!offers ? (
+            <p className="p-5 text-sm text-slate-500">{offersQuery.isLoading ? "Loading…" : "Not loaded."}</p>
+          ) : offers.length === 0 ? (
             <p className="p-5 text-sm text-slate-500">No offers currently awaiting review.</p>
           ) : (
             <div className="divide-y divide-slate-100">
-              {offers!.slice(0, 5).map((o) => (
+              {offers.slice(0, 5).map((o) => (
                 <div key={o._id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-primary">{o.name}</p>

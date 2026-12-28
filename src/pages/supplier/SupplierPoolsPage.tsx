@@ -1,5 +1,5 @@
 import { usePagedList } from "@/hooks/usePagedList";
-import { listPoolsPage } from "@/services/api";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PoolCard } from "@/components/domain/PoolCard";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -12,8 +12,8 @@ import { PackageIcon } from "@/components/ui/icons";
 const PAGE_SIZE = 12;
 
 export function SupplierPoolsPage() {
-  const { items: pools, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
-    listPoolsPage({ status: "OPEN" }, n, PAGE_SIZE),
+  const { items: pools, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
+    queries.poolsPage({ status: "OPEN" }, n, PAGE_SIZE),
   );
 
   return (
@@ -21,7 +21,7 @@ export function SupplierPoolsPage() {
       <PageHeader title="Active Pools" description="Pools currently accepting retailer contributions for your products." />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (

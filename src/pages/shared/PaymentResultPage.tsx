@@ -6,7 +6,7 @@ import { LinkButton } from "@/components/ui/LinkButton";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { CheckIcon, AlertIcon } from "@/components/ui/icons";
 import { formatOmrAmount } from "@/lib/pool-pricing";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import type { Payment } from "@/types/domain";
 
 /**
@@ -29,7 +29,7 @@ export function PaymentResultPage() {
     const reconcile = outcome === "cancelled" ? cancelPayment(paymentId) : confirmPayment(paymentId);
     reconcile
       .then(setPayment)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Could not check this payment's status."))
+      .catch((e) => setError(apiErrorMessage(e, "Could not check this payment's status.")))
       .finally(() => setIsLoading(false));
   }, [paymentId, outcome]);
 

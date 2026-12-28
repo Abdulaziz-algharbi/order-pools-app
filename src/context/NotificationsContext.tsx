@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import type { Panel } from "@/lib/panel";
@@ -54,6 +55,7 @@ const NotificationsContext = createContext<NotificationsContextValue | undefined
 export function NotificationsProvider({ panel, children }: { panel: Panel; children: ReactNode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const userId = user?._id;
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -164,9 +166,12 @@ export function NotificationsProvider({ panel, children }: { panel: Panel; child
     (n: AppNotification) => {
       void markRead(n._id);
       const to = notificationTarget(n, panel);
-      if (to) navigate(to);
+      if (!to) return;
+      // The page may already be open or cached, from before this happened.
+      void queryClient.invalidateQueries();
+      navigate(to);
     },
-    [markRead, panel, navigate],
+    [markRead, panel, navigate, queryClient],
   );
 
   const value = useMemo(

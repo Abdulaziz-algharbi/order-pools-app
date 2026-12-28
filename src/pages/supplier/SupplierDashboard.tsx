@@ -1,7 +1,9 @@
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { listOffers, listPools } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { queries } from "@/services/queries";
 import { useNotifications } from "@/context/NotificationsContext";
+import { loadState } from "@/hooks/loadState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { PoolCard } from "@/components/domain/PoolCard";
@@ -15,8 +17,11 @@ import { formatDate, poolProgress } from "@/lib/utils";
 export function SupplierDashboard() {
   const { user } = useAuth();
 
-  const { data: offers, isLoading: offersLoading } = useFetch(() => listOffers(), []);
-  const { data: pools, isLoading: poolsLoading } = useFetch(() => listPools(), []);
+  const offersQuery = useQuery(queries.offers());
+  const poolsQuery = useQuery(queries.pools());
+  const offers = offersQuery.data;
+  const pools = poolsQuery.data;
+  const { isLoading, error, retry } = loadState(offersQuery, poolsQuery);
   const { unreadCount } = useNotifications();
 
   const pendingOffers = (offers ?? []).filter((o) => o.status === "PENDING" || o.status === "NEGOTIATION");
@@ -41,13 +46,13 @@ export function SupplierDashboard() {
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Active pools</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{openPools.length}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{pools ? openPools.length : "—"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Offers awaiting decision</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{pendingOffers.length}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{offers ? pendingOffers.length : "—"}</p>
           </CardContent>
         </Card>
         <Card>
@@ -82,7 +87,9 @@ export function SupplierDashboard() {
           title="Prepare for fulfillment"
           description="These pools are close to their target — start preparing products."
         />
-        {poolsLoading || offersLoading ? (
+        {error ? (
+          <ErrorState error={error} onRetry={retry} />
+        ) : isLoading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-64 w-full" />

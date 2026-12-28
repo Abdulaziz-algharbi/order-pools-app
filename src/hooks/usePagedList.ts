@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
+import { keepPreviousData, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
+import { loadState } from "@/hooks/loadState";
 import type { Paged } from "@/services/api";
 
 function pageFromParams(params: URLSearchParams): number {
@@ -11,13 +12,18 @@ function pageFromParams(params: URLSearchParams): number {
 /**
  * A list shown one page at a time, for lists that grow without bound. The
  * page is in the URL (?page=), so a refresh or the back button keeps it.
- * `deps` are whatever else `fetchPage` depends on (e.g. a search text);
- * call goToPage(1) when one of them changes.
+ * Whatever else `pageQuery` depends on (e.g. a search text) belongs in its
+ * key; call goToPage(1) when it changes.
  */
-export function usePagedList<T>(fetchPage: (page: number) => Promise<Paged<T>>, deps: unknown[] = []) {
+export function usePagedList<T, Key extends QueryKey>(
+  pageQuery: (page: number) => UseQueryOptions<Paged<T>, Error, Paged<T>, Key>,
+) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = pageFromParams(searchParams);
-  const { data, isLoading, error, refetch } = useFetch(() => fetchPage(page), [page, ...deps]);
+  // Until the new page is there, the last one says how many pages there are.
+  const query = useQuery({ ...pageQuery(page), placeholderData: keepPreviousData });
+  const { data, isPlaceholderData } = query;
+  const { isLoading, error, retry } = loadState(query);
 
   const setPage = useCallback(
     (next: number, options?: { replace: boolean }) =>
@@ -38,16 +44,16 @@ export function usePagedList<T>(fetchPage: (page: number) => Promise<Paged<T>>, 
   // A page past the end (an old link, or items removed since) shows the
   // last page instead of an empty one.
   useEffect(() => {
-    if (data && page > data.pageCount) setPage(data.pageCount, { replace: true });
-  }, [data, page, setPage]);
+    if (data && !isPlaceholderData && page > data.pageCount) setPage(data.pageCount, { replace: true });
+  }, [data, isPlaceholderData, page, setPage]);
 
   return {
     items: data?.items ?? [],
     pageCount: data?.pageCount ?? 1,
     page,
     goToPage,
-    isLoading,
+    isLoading: isLoading || isPlaceholderData,
     error,
-    refetch,
+    retry,
   };
 }

@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
-import { cancelPayment, listMyParticipants, listMyPayments, listPools, withdrawParticipant } from "@/services/api";
+import { cancelPayment, withdrawParticipant } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useAction } from "@/hooks/useAction";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -11,7 +15,6 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { canLeaveJoin, joinBadgeStatus, formatDate, formatNumber, poolProgress } from "@/lib/utils";
 import { formatOmrAmount, poolAmount } from "@/lib/pool-pricing";
 import type { Payment, Pool, PoolParticipant } from "@/types/domain";
@@ -25,24 +28,25 @@ interface JoinRow {
 export function MyJoinsPage() {
   const navigate = useNavigate();
 
-  const {
-    data: participants,
-    isLoading: participantsLoading,
-    error,
-    refetch,
-  } = useFetch(() => listMyParticipants(), []);
-  const { data: pools, isLoading: poolsLoading } = useFetch(() => listPools(), []);
-  const { data: payments, isLoading: paymentsLoading, refetch: refetchPayments } = useFetch(
-    () => listMyPayments(),
-    [],
-  );
+  const participantsQuery = useQuery(queries.myParticipants());
+  const participants = participantsQuery.data;
+  const poolsQuery = useQuery(queries.pools());
+  const pools = poolsQuery.data;
+  const paymentsQuery = useQuery(queries.myPayments());
+  const payments = paymentsQuery.data;
+  const { isLoading, isSettled, error, retry } = loadState(participantsQuery, poolsQuery, paymentsQuery);
 
   const [leaveTarget, setLeaveTarget] = useState<JoinRow | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<JoinRow | null>(null);
-  const [cancelling, setCancelling] = useState(false);
+  const leave = useAction(withdrawParticipant, {
+    failed: "Could not leave the pool.",
+    onDone: () => setLeaveTarget(null),
+  });
+  const cancelCheckout = useAction(cancelPayment, {
+    failed: "Could not cancel the checkout.",
+    onDone: () => setCancelTarget(null),
+  });
 
-  const isLoading = participantsLoading || poolsLoading || paymentsLoading;
   const rows: JoinRow[] = (participants ?? [])
     .map((participant): JoinRow | null => {
       const pool = (pools ?? []).find((p) => p._id === participant.pool_ref);
@@ -54,36 +58,7 @@ export function MyJoinsPage() {
     .sort((a, b) => new Date(b.participant.createdAt).getTime() - new Date(a.participant.createdAt).getTime());
 
   // A payment notification's ?pool=: the join in that pool.
-  const linked = useLinkedItem("pool", isLoading || error ? null : rows.map((r) => r.pool._id));
-
-  const refetchAll = () => {
-    refetch();
-    refetchPayments();
-  };
-
-  const handleLeave = async () => {
-    if (!leaveTarget) return;
-    setLeaving(true);
-    try {
-      await withdrawParticipant(leaveTarget.participant._id);
-      setLeaveTarget(null);
-      refetchAll();
-    } finally {
-      setLeaving(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (!cancelTarget?.payment) return;
-    setCancelling(true);
-    try {
-      await cancelPayment(cancelTarget.payment._id);
-      setCancelTarget(null);
-      refetchAll();
-    } finally {
-      setCancelling(false);
-    }
-  };
+  const linked = useLinkedItem("pool", !isSettled || error ? null : rows.map((r) => r.pool._id));
 
   const columns: Column<JoinRow>[] = [
     {
@@ -134,6 +109,7 @@ export function MyJoinsPage() {
                 variant="outline"
                 onClick={(e) => {
                   e.stopPropagation();
+                  cancelCheckout.reset();
                   setCancelTarget(r);
                 }}
               >
@@ -158,6 +134,7 @@ export function MyJoinsPage() {
               variant="outline"
               onClick={(e) => {
                 e.stopPropagation();
+                leave.reset();
                 setLeaveTarget(r);
               }}
             >
@@ -181,7 +158,7 @@ export function MyJoinsPage() {
       {linked.notFound && <LinkedItemNotice>That pool isn't in your joins any more.</LinkedItemNotice>}
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <DataTable
           columns={columns}
@@ -196,7 +173,7 @@ export function MyJoinsPage() {
         />
       )}
 
-      <Modal
+      <ConfirmDialog
         open={!!leaveTarget}
         onClose={() => setLeaveTarget(null)}
         title="Leave this pool?"
@@ -205,19 +182,13 @@ export function MyJoinsPage() {
             ? `This releases your ${formatNumber(leaveTarget.participant.quantity)} ${leaveTarget.pool.unit.toLowerCase()} contribution to "${leaveTarget.pool.productName}". Any completed payment will be refunded.`
             : ""
         }
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setLeaveTarget(null)} disabled={leaving}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleLeave} isLoading={leaving}>
-              Leave pool
-            </Button>
-          </>
-        }
+        confirmLabel="Leave pool"
+        danger
+        action={leave}
+        onConfirm={() => leaveTarget && leave.run(leaveTarget.participant._id)}
       />
 
-      <Modal
+      <ConfirmDialog
         open={!!cancelTarget}
         onClose={() => setCancelTarget(null)}
         title="Cancel this checkout?"
@@ -226,16 +197,11 @@ export function MyJoinsPage() {
             ? `This cancels your pending payment for "${cancelTarget.pool.productName}" and releases the quantity you reserved. No charge was made.`
             : ""
         }
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setCancelTarget(null)} disabled={cancelling}>
-              Keep it
-            </Button>
-            <Button variant="danger" onClick={handleCancel} isLoading={cancelling}>
-              Cancel checkout
-            </Button>
-          </>
-        }
+        confirmLabel="Cancel checkout"
+        cancelLabel="Keep it"
+        danger
+        action={cancelCheckout}
+        onConfirm={() => cancelTarget?.payment && cancelCheckout.run(cancelTarget.payment._id)}
       />
     </div>
   );

@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { createSupplierRequest, listSupplierRequests } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { createSupplierRequest } from "@/services/api";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { queries } from "@/services/queries";
 import { EmailVerificationRequired } from "@/components/domain/EmailVerification";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { FieldWrapper, Input, Textarea } from "@/components/ui/Field";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 
 interface RequestForm {
   description: string;
@@ -28,7 +30,7 @@ export function SupplierAccessCard() {
   const navigate = useNavigate();
   // Role-scoped server-side to just this caller's own requests (see
   // supplier.requests.controller.ts) — no filtering needed here.
-  const { data: requests, refetch: refetchRequests } = useFetch(() => listSupplierRequests(), []);
+  const { data: requests, refetch: refetchRequests } = useQuery(queries.supplierRequests());
 
   const [requestOpen, setRequestOpen] = useState(false);
   const [form, setForm] = useState<RequestForm>({
@@ -83,7 +85,7 @@ export function SupplierAccessCard() {
       setRequestOpen(false);
       refetchRequests();
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not submit request.");
+      setFormError(apiErrorMessage(e, "Could not submit request."));
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +105,7 @@ export function SupplierAccessCard() {
         setPanelError("Supplier access isn't active on your account yet. Please try again shortly.");
       }
     } catch (e) {
-      setPanelError(e instanceof ApiError ? e.message : "Could not load supplier access.");
+      setPanelError(apiErrorMessage(e, "Could not load supplier access."));
     } finally {
       setOpeningPanel(false);
     }
@@ -168,7 +170,7 @@ export function SupplierAccessCard() {
 
       <Modal
         open={requestOpen}
-        onClose={() => setRequestOpen(false)}
+        onClose={() => !submitting && setRequestOpen(false)}
         title="Request supplier access"
         description="Tell an admin about your business — they'll review this request."
         footer={
@@ -213,7 +215,7 @@ export function SupplierAccessCard() {
               onChange={(e) => setForm({ ...form, vatNumber: e.target.value })}
             />
           </FieldWrapper>
-          {formError && <p className="text-sm text-red-600">{formError}</p>}
+          <ErrorText>{formError}</ErrorText>
         </div>
       </Modal>
     </>

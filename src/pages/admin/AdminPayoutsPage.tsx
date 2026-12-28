@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
-import { listPayouts, listPools, recordPayout } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { recordPayout } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -30,8 +32,11 @@ const NEXT_STATUSES: Record<SupplierPayoutStatus, SupplierPayoutStatus[]> = {
 };
 
 export function AdminPayoutsPage() {
-  const { data: payouts, isLoading, error, refetch } = useFetch(() => listPayouts(), []);
-  const { data: pools } = useFetch(() => listPools(), []);
+  const payoutsQuery = useQuery(queries.payouts());
+  const payouts = payoutsQuery.data;
+  const poolsQuery = useQuery(queries.pools());
+  const pools = poolsQuery.data;
+  const { isLoading, error, retry } = loadState(payoutsQuery, poolsQuery);
 
   const [target, setTarget] = useState<SupplierPayout | null>(null);
   const [status, setStatus] = useState<SupplierPayoutStatus>("PROCESSING");
@@ -63,7 +68,7 @@ export function AdminPayoutsPage() {
         ...(transactionReference.trim() ? { transactionReference: transactionReference.trim() } : {}),
       });
       setTarget(null);
-      refetch();
+      void payoutsQuery.refetch();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not update payout."));
     } finally {
@@ -101,7 +106,7 @@ export function AdminPayoutsPage() {
       />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <DataTable
           columns={columns}

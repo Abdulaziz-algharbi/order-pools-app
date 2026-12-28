@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { usePagedList } from "@/hooks/usePagedList";
-import { listPayouts, listPoolsPage } from "@/services/api";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -16,15 +16,15 @@ const PAGE_SIZE = 20;
 export function SupplierPoolHistoryPage() {
   const navigate = useNavigate();
 
-  const { items: pools, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
-    listPoolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
+  const { items: pools, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
+    queries.poolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
   );
 
   // What the supplier is paid for each pool: the offer's whole price, as a
   // payout created once the pool's delivery is DELIVERED. Not the retail
   // value retailers paid at the admin's lot price — that's the platform's
   // business. If payouts can't be loaded, only this column goes blank.
-  const { data: payouts } = useFetch(() => listPayouts(), []);
+  const { data: payouts } = useQuery(queries.payouts());
   const payoutByPool = new Map((payouts ?? []).map((payout) => [payout.pool_ref, payout]));
 
   const columns: Column<Pool>[] = [
@@ -68,7 +68,7 @@ export function SupplierPoolHistoryPage() {
     <div>
       <PageHeader title="Pool History" description="Pools you've supplied that have completed or been cancelled." />
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <>
           <DataTable

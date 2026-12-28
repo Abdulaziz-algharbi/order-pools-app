@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen } from "../../render";
 import { describe, expect, it } from "vitest";
 import { PoolCard } from "@/components/domain/PoolCard";
 import { makePool } from "../../fixtures/pools";

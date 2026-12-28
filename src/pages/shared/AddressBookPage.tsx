@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
-import { createAddress, deleteAddress, listMyAddresses, updateAddress } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { createAddress, deleteAddress, updateAddress } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { queries } from "@/services/queries";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useAction } from "@/hooks/useAction";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Spinner";
 import { MapPinIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { ApiError, apiErrorMessage } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import type { Address } from "@/types/domain";
 
 function toFields(a: Address): AddressFieldsValue {
@@ -21,7 +26,9 @@ function toFields(a: Address): AddressFieldsValue {
 // role-specific (see address.model.ts), and the backend already scopes
 // GET/PATCH/DELETE /addresses to the caller's own.
 export function AddressBookPage() {
-  const { data: addresses, isLoading, error, refetch } = useFetch(() => listMyAddresses(), []);
+  const addressesQuery = useQuery(queries.addresses());
+  const addresses = addressesQuery.data;
+  const { isLoading, error, retry } = loadState(addressesQuery);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Address | null>(null);
@@ -29,8 +36,11 @@ export function AddressBookPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Address | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useAction(deleteAddress, {
+    // e.g. the only address, or one a joined pool delivers to.
+    failed: "Could not delete address.",
+    onDone: () => setDeleteTarget(null),
+  });
 
   const openCreate = () => {
     setEditTarget(null);
@@ -48,7 +58,7 @@ export function AddressBookPage() {
 
   const openDelete = (a: Address) => {
     setDeleteTarget(a);
-    setDeleteError(null);
+    remove.reset();
   };
 
   const handleSave = async () => {
@@ -71,27 +81,11 @@ export function AddressBookPage() {
         await createAddress(input);
       }
       setFormOpen(false);
-      refetch();
+      void addressesQuery.refetch();
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not save address.");
+      setFormError(apiErrorMessage(e, "Could not save address."));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await deleteAddress(deleteTarget._id);
-      setDeleteTarget(null);
-      refetch();
-    } catch (e) {
-      // e.g. the only address, or one a joined pool delivers to.
-      setDeleteError(apiErrorMessage(e, "Could not delete address."));
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -108,7 +102,7 @@ export function AddressBookPage() {
       />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 2 }).map((_, i) => (
@@ -169,31 +163,19 @@ export function AddressBookPage() {
         }
       >
         <AddressFields value={fields} onChange={setFields} />
-        {formError && <p className="mt-2 text-sm text-red-600">{formError}</p>}
+        <ErrorText className="mt-2">{formError}</ErrorText>
       </Modal>
 
-      <Modal
+      <ConfirmDialog
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         title="Delete this address?"
         description="This cannot be undone."
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleDelete} isLoading={deleting}>
-              Delete
-            </Button>
-          </>
-        }
-      >
-        {deleteError && (
-          <p role="alert" className="text-sm text-red-600">
-            {deleteError}
-          </p>
-        )}
-      </Modal>
+        confirmLabel="Delete"
+        danger
+        action={remove}
+        onConfirm={() => deleteTarget && remove.run(deleteTarget._id)}
+      />
     </div>
   );
 }

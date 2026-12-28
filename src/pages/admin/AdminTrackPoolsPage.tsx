@@ -1,6 +1,12 @@
 import { useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
-import { listDeliveries, listPools, updateDeliveryStatus } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { updateDeliveryStatus } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
+import { useAction } from "@/hooks/useAction";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { MarkDeliveredDialog } from "@/components/domain/MarkDeliveredDialog";
+import type { Pool } from "@/types/domain";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -11,40 +17,28 @@ import { Skeleton } from "@/components/ui/Spinner";
 import { MapPinIcon } from "@/components/ui/icons";
 
 export function AdminTrackPoolsPage() {
-  const { data: pools, isLoading, error, refetch } = useFetch(
-    () => listPools({ status: ["DISTRIBUTING", "COMPLETED"] }),
-    [],
-  );
-  const { data: deliveries, refetch: refetchDeliveries } = useFetch(() => listDeliveries(), []);
-  const [advancingId, setAdvancingId] = useState<string | null>(null);
-
-  const handleAdvance = async (deliveryId: string) => {
-    setAdvancingId(deliveryId);
-    try {
-      await updateDeliveryStatus(deliveryId, "DELIVERED");
-      refetchDeliveries();
-      refetch();
-    } finally {
-      setAdvancingId(null);
-    }
-  };
-
-  const handleStartTransit = async (deliveryId: string) => {
-    setAdvancingId(deliveryId);
-    try {
-      await updateDeliveryStatus(deliveryId, "DELIVERING");
-      refetchDeliveries();
-    } finally {
-      setAdvancingId(null);
-    }
-  };
+  const poolsQuery = useQuery(queries.pools({ status: ["DISTRIBUTING", "COMPLETED"] }));
+  const pools = poolsQuery.data;
+  const deliveriesQuery = useQuery(queries.deliveries());
+  const deliveries = deliveriesQuery.data;
+  const { isLoading, error, retry } = loadState(poolsQuery, deliveriesQuery);
+  // The pool acted on last, so its card can say what went wrong.
+  const [actedOn, setActedOn] = useState<string | null>(null);
+  const [toDeliver, setToDeliver] = useState<{ pool: Pool; deliveryId: string } | null>(null);
+  const startTransit = useAction((id: string) => updateDeliveryStatus(id, "DELIVERING"), {
+    failed: "Could not update the delivery.",
+  });
+  const markDelivered = useAction((id: string) => updateDeliveryStatus(id, "DELIVERED"), {
+    failed: "Could not update the delivery.",
+    onDone: () => setToDeliver(null),
+  });
 
   return (
     <div>
       <PageHeader title="Track Pools" description="Pools currently distributing or completed, with their delivery status." />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 2 }).map((_, i) => (
@@ -78,22 +72,36 @@ export function AdminTrackPoolsPage() {
                   <div className="flex items-center gap-3">
                     <StatusBadge status={pool.status} domain="pool" />
                     {delivery?.deliveryStatus === "PENDING" && (
-                      <Button size="sm" isLoading={advancingId === delivery._id} onClick={() => handleStartTransit(delivery._id)}>
+                      <Button size="sm" isLoading={startTransit.busyWith === delivery._id} onClick={() => {
+                        setActedOn(pool._id);
+                        startTransit.run(delivery._id);
+                      }}>
                         Start transit
                       </Button>
                     )}
                     {delivery?.deliveryStatus === "DELIVERING" && (
-                      <Button size="sm" isLoading={advancingId === delivery._id} onClick={() => handleAdvance(delivery._id)}>
+                      <Button size="sm" onClick={() => {
+                        markDelivered.reset();
+                        setToDeliver({ pool, deliveryId: delivery._id });
+                      }}>
                         Mark delivered
                       </Button>
                     )}
                   </div>
+                  {actedOn === pool._id && <ErrorText className="w-full">{startTransit.error}</ErrorText>}
                 </CardContent>
               </Card>
             );
           })}
         </div>
       )}
+
+      <MarkDeliveredDialog
+        productName={toDeliver?.pool.productName ?? null}
+        onClose={() => setToDeliver(null)}
+        action={markDelivered}
+        onConfirm={() => toDeliver && markDelivered.run(toDeliver.deliveryId)}
+      />
     </div>
   );
 }

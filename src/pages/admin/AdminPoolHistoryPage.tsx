@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { usePagedList } from "@/hooks/usePagedList";
-import { listPoolsPage } from "@/services/api";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,8 +14,8 @@ const PAGE_SIZE = 20;
 
 export function AdminPoolHistoryPage() {
   const navigate = useNavigate();
-  const { items: pools, page, pageCount, goToPage, isLoading, error, refetch } = usePagedList((n) =>
-    listPoolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
+  const { items: pools, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
+    queries.poolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
   );
 
   const columns: Column<Pool>[] = [
@@ -48,7 +48,7 @@ export function AdminPoolHistoryPage() {
     <div>
       <PageHeader title="Pool History" description="Pools that have completed or been cancelled, across all suppliers." />
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <>
           <DataTable

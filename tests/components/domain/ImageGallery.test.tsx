@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen } from "../../render";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ImageGallery } from "@/components/domain/ImageGallery";

@@ -26,6 +26,7 @@ export function ProtectedRoute({ role }: { role: Panel }) {
   // Keyed by panel: /retailer and /supplier render this same component
   // at the same spot, so without a key React would keep one AppShell
   // across a switch and its panel-scoped state (the Topbar's
-  // notifications) would never refetch for the new panel.
-  return <AppShell key={role} role={role} />;
+  // notifications) would never refetch for the new panel. By user too,
+  // for when another tab signed in as someone else.
+  return <AppShell key={`${user._id}:${role}`} role={role} />;
 }

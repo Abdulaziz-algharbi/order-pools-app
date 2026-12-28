@@ -1,6 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { listMyAddresses } from "@/services/api";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProfileCard } from "@/components/domain/ProfileCard";
 import { ProfileActions } from "@/components/domain/ProfileActions";
@@ -26,10 +26,7 @@ const DESCRIPTION: Record<Panel, string> = {
 export function ProfilePage({ panel }: { panel: Panel }) {
   const { user } = useAuth();
   const hasAddressBook = panel !== "admin";
-  const { data: addresses } = useFetch(
-    () => (hasAddressBook ? listMyAddresses() : Promise.resolve([])),
-    [hasAddressBook],
-  );
+  const { data: addresses } = useQuery({ ...queries.addresses(), enabled: hasAddressBook });
 
   if (!user) return null;
 

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { resendVerificationEmail } from "@/services/api";
-import { ApiError } from "@/lib/http";
+import { ApiError, apiErrorMessage } from "@/lib/http";
 
 type ResendState =
   | { status: "idle" }
@@ -30,7 +30,7 @@ export function useResendVerification() {
       }
       setState({
         status: "error",
-        message: e instanceof ApiError ? e.message : "Could not send the verification email.",
+        message: apiErrorMessage(e, "Could not send the verification email."),
       });
     }
   }, [refreshUser]);

@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import {
   cancelPool,
   createDelivery,
   expirePool,
-  getPool,
   getUserById,
-  listPoolParticipants,
   updateDeliveryStatus,
-  listDeliveries,
   type ClosedPool,
 } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { queries } from "@/services/queries";
 import { PoolOverview, type PoolParticipantRow } from "@/components/domain/PoolOverview";
+import { useAction } from "@/hooks/useAction";
+import { MarkDeliveredDialog } from "@/components/domain/MarkDeliveredDialog";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { PageSpinner, Spinner } from "@/components/ui/Spinner";
@@ -45,13 +47,25 @@ function closeDescription(action: CloseAction, pool: Pool): string {
 
 export function AdminPoolDetailPage() {
   const { poolId } = useParams<{ poolId: string }>();
-  const { data: pool, isLoading, error, refetch } = useFetch(() => getPool(poolId!), [poolId]);
-  const { data: participants } = useFetch(() => listPoolParticipants(poolId!), [poolId]);
-  const { data: deliveries, refetch: refetchDeliveries } = useFetch(() => listDeliveries(), []);
+  const poolQuery = useQuery(queries.pool(poolId!));
+  const pool = poolQuery.data;
+  const participantsQuery = useQuery(queries.poolParticipants(poolId!));
+  const participants = participantsQuery.data;
+  const deliveriesQuery = useQuery(queries.deliveries());
+  const deliveries = deliveriesQuery.data;
+  const { isLoading, error, retry } = loadState(poolQuery, participantsQuery, deliveriesQuery);
 
   const [rows, setRows] = useState<PoolParticipantRow[]>([]);
   const [rowsLoading, setRowsLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [confirmDelivered, setConfirmDelivered] = useState(false);
+  const startDelivery = useAction(createDelivery, { failed: "Could not start the delivery." });
+  const startTransit = useAction((id: string) => updateDeliveryStatus(id, "DELIVERING"), {
+    failed: "Could not update the delivery.",
+  });
+  const markDelivered = useAction((id: string) => updateDeliveryStatus(id, "DELIVERED"), {
+    failed: "Could not update the delivery.",
+    onDone: () => setConfirmDelivered(false),
+  });
   const [closeAction, setCloseAction] = useState<CloseAction | null>(null);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
@@ -83,30 +97,7 @@ export function AdminPoolDetailPage() {
   }, [participants]);
 
   if (isLoading) return <PageSpinner label="Loading pool details…" />;
-  if (error || !pool) return <ErrorState title="Pool not found" onRetry={refetch} />;
-
-  const handleStartDelivery = async () => {
-    setBusy(true);
-    try {
-      await createDelivery(pool._id);
-      refetch();
-      refetchDeliveries();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleAdvanceDelivery = async (status: "DELIVERING" | "DELIVERED") => {
-    if (!delivery) return;
-    setBusy(true);
-    try {
-      await updateDeliveryStatus(delivery._id, status);
-      refetch();
-      refetchDeliveries();
-    } finally {
-      setBusy(false);
-    }
-  };
+  if (error || !pool) return <ErrorState error={error} onRetry={retry} />;
 
   // Only meaningful once the pool's own endDate has passed while it never
   // reached its target — mirrors PoolController.expirePool()'s own guard
@@ -139,7 +130,7 @@ export function AdminPoolDetailPage() {
     } finally {
       setClosing(false);
       // Even a refused one: the pool may have moved on (a delivery started).
-      refetch();
+      void poolQuery.refetch();
     }
   };
 
@@ -166,20 +157,26 @@ export function AdminPoolDetailPage() {
         )}
 
         {pool.status === "TARGET_REACHED" && (
-          <Button onClick={handleStartDelivery} isLoading={busy}>
+          <Button onClick={() => startDelivery.run(pool._id)} isLoading={startDelivery.isBusy}>
             Start delivery
           </Button>
         )}
         {delivery?.deliveryStatus === "PENDING" && (
-          <Button onClick={() => handleAdvanceDelivery("DELIVERING")} isLoading={busy}>
+          <Button onClick={() => startTransit.run(delivery._id)} isLoading={startTransit.isBusy}>
             Start transit
           </Button>
         )}
         {delivery?.deliveryStatus === "DELIVERING" && (
-          <Button onClick={() => handleAdvanceDelivery("DELIVERED")} isLoading={busy}>
+          <Button
+            onClick={() => {
+              markDelivered.reset();
+              setConfirmDelivered(true);
+            }}
+          >
             Mark delivered
           </Button>
         )}
+        <ErrorText>{startDelivery.error ?? startTransit.error}</ErrorText>
         {canExpire && (
           <Button variant="danger" onClick={() => openClose("expire")}>
             Expire pool
@@ -191,6 +188,13 @@ export function AdminPoolDetailPage() {
           </Button>
         )}
       </PoolOverview>
+
+      <MarkDeliveredDialog
+        productName={confirmDelivered ? pool.productName : null}
+        onClose={() => setConfirmDelivered(false)}
+        action={markDelivered}
+        onConfirm={() => delivery && markDelivered.run(delivery._id)}
+      />
 
       {closeAction && (
         <Modal
@@ -225,11 +229,7 @@ export function AdminPoolDetailPage() {
             )
           }
         >
-          {closeError && (
-            <p role="alert" className="text-sm text-red-600">
-              {closeError}
-            </p>
-          )}
+          <ErrorText>{closeError}</ErrorText>
         </Modal>
       )}
     </div>

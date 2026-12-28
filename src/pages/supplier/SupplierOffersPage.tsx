@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { useFetch } from "@/hooks/useFetch";
-import { listOffers } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,7 +15,9 @@ import type { ProductOffer } from "@/types/domain";
 export function SupplierOffersPage() {
   const navigate = useNavigate();
 
-  const { data: offers, isLoading, error, refetch } = useFetch(() => listOffers(), []);
+  const offersQuery = useQuery(queries.offers());
+  const offers = offersQuery.data;
+  const { isLoading, error, retry } = loadState(offersQuery);
 
   const columns: Column<ProductOffer>[] = [
     {
@@ -46,7 +49,7 @@ export function SupplierOffersPage() {
       />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : (
         <DataTable
           columns={columns}

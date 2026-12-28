@@ -1,7 +1,8 @@
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { LINKED_ITEM_CLASS, linkedItemAttrs, useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
-import { listDeliveries, listMyParticipants, listPools } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -27,11 +28,14 @@ function stageIndex(status: Pool["status"]): number {
 }
 
 export function TrackDeliveryPage() {
-  const { data: participants, isLoading: participantsLoading } = useFetch(() => listMyParticipants(), []);
-  const { data: pools, isLoading: poolsLoading, error, refetch } = useFetch(() => listPools(), []);
-  const { data: deliveries } = useFetch(() => listDeliveries(), []);
+  const participantsQuery = useQuery(queries.myParticipants());
+  const participants = participantsQuery.data;
+  const poolsQuery = useQuery(queries.pools());
+  const pools = poolsQuery.data;
+  const deliveriesQuery = useQuery(queries.deliveries());
+  const deliveries = deliveriesQuery.data;
+  const { isLoading, isSettled, error, retry } = loadState(poolsQuery, participantsQuery, deliveriesQuery);
 
-  const isLoading = participantsLoading || poolsLoading;
   const trackablePools = (pools ?? []).filter(
     (p) =>
       ["TARGET_REACHED", "DISTRIBUTING", "COMPLETED", "CANCELLED"].includes(p.status) &&
@@ -39,7 +43,7 @@ export function TrackDeliveryPage() {
   );
 
   // A delivery notification's ?pool=: that pool's progress.
-  const linked = useLinkedItem("pool", isLoading || error ? null : trackablePools.map((p) => p._id));
+  const linked = useLinkedItem("pool", !isSettled || error ? null : trackablePools.map((p) => p._id));
 
   return (
     <div>
@@ -50,7 +54,7 @@ export function TrackDeliveryPage() {
       )}
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="space-y-4">
           {Array.from({ length: 2 }).map((_, i) => (

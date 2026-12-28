@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
+import { useQuery } from "@tanstack/react-query";
 import { LINKED_ITEM_CLASS, linkedItemAttrs, useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
 import {
@@ -8,10 +8,10 @@ import {
   decideSupplierRequest,
   deleteUser,
   getUserById,
-  listSupplierRemoveRequests,
-  listSupplierRequests,
-  listSuppliers,
 } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -21,7 +21,7 @@ import { FieldWrapper, Input, Textarea } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { cn, formatDate } from "@/lib/utils";
-import { ApiError, apiErrorMessage } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import type { AppUser, SupplierRemoveRequest, SupplierRequest } from "@/types/domain";
 
 interface CreateForm {
@@ -51,19 +51,21 @@ const emptyForm: CreateForm = {
 };
 
 export function AdminSuppliersPage() {
-  const { data: suppliers, isLoading, error, refetch } = useFetch(() => listSuppliers(), []);
-  const { data: requests, refetch: refetchRequests } = useFetch(() => listSupplierRequests(), []);
-  const { data: removeRequests, refetch: refetchRemoveRequests } = useFetch(
-    () => listSupplierRemoveRequests(),
-    [],
-  );
+  const suppliersQuery = useQuery(queries.suppliers());
+  const suppliers = suppliersQuery.data;
+  const { isLoading, error, retry } = loadState(suppliersQuery);
+  const requestsQuery = useQuery(queries.supplierRequests());
+  const removeRequestsQuery = useQuery(queries.supplierRemoveRequests());
+  const { data: requests, refetch: refetchRequests } = requestsQuery;
+  const { data: removeRequests, refetch: refetchRemoveRequests } = removeRequestsQuery;
+  const requestsState = loadState(requestsQuery, removeRequestsQuery);
   const [requesterNames, setRequesterNames] = useState<Map<string, string>>(new Map());
   const [removalRequesterNames, setRemovalRequesterNames] = useState<Map<string, string>>(new Map());
 
   const pendingRequests = (requests ?? []).filter((r) => r.status === "PENDING");
   const pendingRemoveRequests = (removeRequests ?? []).filter((r) => r.status === "PENDING");
   // A notification's ?request=: the supplier request to approve or reject.
-  const linked = useLinkedItem("request", requests ? pendingRequests.map((r) => r._id) : null);
+  const linked = useLinkedItem("request", requests && requestsState.isSettled ? pendingRequests.map((r) => r._id) : null);
 
   useEffect(() => {
     if (pendingRequests.length === 0) return;
@@ -135,9 +137,9 @@ export function AdminSuppliersPage() {
       });
       setCreateOpen(false);
       setForm(emptyForm);
-      refetch();
+      void suppliersQuery.refetch();
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not create supplier.");
+      setFormError(apiErrorMessage(e, "Could not create supplier."));
     } finally {
       setSubmitting(false);
     }
@@ -155,7 +157,7 @@ export function AdminSuppliersPage() {
     try {
       await deleteUser(deleteTarget._id);
       setDeleteTarget(null);
-      refetch();
+      void suppliersQuery.refetch();
     } catch (e) {
       // e.g. they still have unfinished pools, which the message names.
       setDeleteError(apiErrorMessage(e, "Could not delete the supplier."));
@@ -170,9 +172,9 @@ export function AdminSuppliersPage() {
     try {
       await decideSupplierRequest(req._id, { status: "APPROVED" });
       refetchRequests();
-      refetch();
+      void suppliersQuery.refetch();
     } catch (e) {
-      setRequestError(e instanceof ApiError ? e.message : "Could not approve the request.");
+      setRequestError(apiErrorMessage(e, "Could not approve the request."));
     } finally {
       setRequestActionId(null);
     }
@@ -200,7 +202,7 @@ export function AdminSuppliersPage() {
       setRejectTarget(null);
       refetchRequests();
     } catch (e) {
-      setRejectError(e instanceof ApiError ? e.message : "Could not reject the request.");
+      setRejectError(apiErrorMessage(e, "Could not reject the request."));
     } finally {
       setRejecting(false);
     }
@@ -221,7 +223,7 @@ export function AdminSuppliersPage() {
     try {
       await decideSupplierRemoveRequest(req._id, { status });
       refetchRemoveRequests();
-      if (status === "APPROVED") refetch();
+      if (status === "APPROVED") void suppliersQuery.refetch();
     } catch (e) {
       setRemoveError(apiErrorMessage(e, "Could not review the removal request."));
     } finally {
@@ -271,10 +273,14 @@ export function AdminSuppliersPage() {
         </LinkedItemNotice>
       )}
 
+      {requestsState.error && (
+        <ErrorState title="Couldn't load the pending requests" error={requestsState.error} onRetry={requestsState.retry} />
+      )}
+
       {pendingRequests.length > 0 && (
         <section>
           <PageHeader title="Pending supplier requests" description="Retailers who have requested to also become a supplier." />
-          {requestError && <p className="mb-3 text-sm text-red-600">{requestError}</p>}
+          <ErrorText className="mb-3">{requestError}</ErrorText>
           <div className="space-y-3">
             {pendingRequests.map((req) => (
               <Card
@@ -324,11 +330,7 @@ export function AdminSuppliersPage() {
             title="Pending account-removal requests"
             description="Suppliers who have asked to close their account."
           />
-          {removeError && (
-            <p role="alert" className="mb-3 text-sm text-red-600">
-              {removeError}
-            </p>
-          )}
+          <ErrorText className="mb-3">{removeError}</ErrorText>
           <div className="space-y-3">
             {pendingRemoveRequests.map((req) => (
               <Card key={req._id}>
@@ -366,7 +368,7 @@ export function AdminSuppliersPage() {
       <section>
         <PageHeader title="All suppliers" />
         {error ? (
-          <ErrorState onRetry={refetch} />
+          <ErrorState error={error} onRetry={retry} />
         ) : (
           <DataTable
             columns={columns}
@@ -381,7 +383,7 @@ export function AdminSuppliersPage() {
 
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => !submitting && setCreateOpen(false)}
         title="Add supplier"
         footer={
           <>
@@ -436,13 +438,13 @@ export function AdminSuppliersPage() {
           <FieldWrapper label="Street" htmlFor="s-street" hint="Optional">
             <Input id="s-street" value={form.street} onChange={(e) => setForm({ ...form, street: e.target.value })} />
           </FieldWrapper>
-          {formError && <p className="text-sm text-red-600">{formError}</p>}
+          <ErrorText>{formError}</ErrorText>
         </div>
       </Modal>
 
       <Modal
         open={!!rejectTarget}
-        onClose={() => setRejectTarget(null)}
+        onClose={() => !rejecting && setRejectTarget(null)}
         title="Reject supplier request?"
         description={
           rejectTarget
@@ -494,11 +496,7 @@ export function AdminSuppliersPage() {
           </>
         }
       >
-        {deleteError && (
-          <p role="alert" className="text-sm text-red-600">
-            {deleteError}
-          </p>
-        )}
+        <ErrorText>{deleteError}</ErrorText>
       </Modal>
     </div>
   );

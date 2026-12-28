@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { createAddress, getPool, joinPool, listMyAddresses } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { createAddress, joinPool } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { ErrorText } from "@/components/ui/ErrorText";
+import { queries } from "@/services/queries";
 import { AddressFields, emptyAddressFields } from "@/components/domain/AddressFields";
 import { PoolOverview } from "@/components/domain/PoolOverview";
 import { EmailVerificationRequired } from "@/components/domain/EmailVerification";
@@ -14,21 +17,26 @@ import { PageSpinner, Spinner } from "@/components/ui/Spinner";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { formatNumber } from "@/lib/utils";
 import { allowedJoinQuantities } from "@/lib/pool-pricing";
-import { ApiError } from "@/lib/http";
-import type { Address } from "@/types/domain";
+import { apiErrorMessage } from "@/lib/http";
 
 export function PoolDetailPage() {
   const { poolId } = useParams<{ poolId: string }>();
   const { user } = useAuth();
 
-  const { data: pool, isLoading, error, refetch } = useFetch(() => getPool(poolId!), [poolId]);
+  const poolQuery = useQuery(queries.pool(poolId!));
+  const pool = poolQuery.data;
+  const { isLoading, error, retry } = loadState(poolQuery);
 
   const [joinOpen, setJoinOpen] = useState(false);
   // Chosen with the LotPicker: always a size the pool accepts, or null.
   const [quantity, setQuantity] = useState<number | null>(null);
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [addressesLoading, setAddressesLoading] = useState(false);
-  const [selectedAddressId, setSelectedAddressId] = useState("");
+  const addressesQuery = useQuery({ ...queries.addresses(), enabled: joinOpen });
+  const addresses = addressesQuery.data ?? [];
+  const addressesState = loadState(addressesQuery);
+  const [chosenAddressId, setSelectedAddressId] = useState("");
+  // The list is newest first; the default is the first address the
+  // retailer added, so adding another never redirects a delivery.
+  const selectedAddressId = chosenAddressId || (addresses.at(-1)?._id ?? "");
   const [newAddress, setNewAddress] = useState(emptyAddressFields);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -36,7 +44,7 @@ export function PoolDetailPage() {
 
   if (isLoading) return <PageSpinner label="Loading pool details…" />;
   if (error || !pool)
-    return <ErrorState title="Pool not found" description="This pool may no longer be available." onRetry={refetch} />;
+    return <ErrorState error={error} onRetry={retry} />;
 
   // Exactly the sizes the backend accepts (pool-pricing.ts mirrors its rule).
   const sizes = allowedJoinQuantities(pool);
@@ -45,15 +53,6 @@ export function PoolDetailPage() {
     setQuantity(null);
     setFormError(null);
     setJoinOpen(true);
-    setAddressesLoading(true);
-    listMyAddresses()
-      .then((list) => {
-        setAddresses(list);
-        // The list is newest first; the default is the first address the
-        // retailer added, so adding another never redirects a delivery.
-        setSelectedAddressId(list.at(-1)?._id ?? "");
-      })
-      .finally(() => setAddressesLoading(false));
   };
 
   const handleJoin = async () => {
@@ -89,7 +88,7 @@ export function PoolDetailPage() {
       setRedirecting(true);
       window.location.assign(result.checkoutUrl);
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not join this pool.");
+      setFormError(apiErrorMessage(e, "Could not join this pool."));
       setSubmitting(false);
     }
   };
@@ -136,7 +135,7 @@ export function PoolDetailPage() {
             <Button
               onClick={handleJoin}
               isLoading={submitting || redirecting}
-              disabled={sizes.length === 0 || quantity === null}
+              disabled={sizes.length === 0 || quantity === null || !addressesQuery.data}
             >
               {redirecting ? "Redirecting to payment…" : "Continue to payment"}
             </Button>
@@ -151,8 +150,10 @@ export function PoolDetailPage() {
           )}
 
           <FieldWrapper label="Delivery address" htmlFor="join-address" required>
-            {addressesLoading ? (
+            {addressesState.isLoading ? (
               <Spinner className="h-5 w-5" />
+            ) : addressesState.error ? (
+              <ErrorState title="Couldn't load your addresses" error={addressesState.error} onRetry={addressesState.retry} />
             ) : addresses.length > 0 ? (
               <Select
                 id="join-address"
@@ -176,11 +177,7 @@ export function PoolDetailPage() {
             )}
           </FieldWrapper>
 
-          {formError && (
-            <p role="alert" className="text-sm text-red-600">
-              {formError}
-            </p>
-          )}
+          <ErrorText>{formError}</ErrorText>
         </div>
       </Modal>
     </div>

@@ -105,6 +105,14 @@ async function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
+// For an answer without a message of ours: none at all, or an error page
+// from the servers in front of the API.
+function withoutMessage(status: number): string {
+  if (status === 0) return "Couldn't reach the server. Check your connection and try again.";
+  if (status >= 500) return "The server had a problem. Please try again in a moment.";
+  return `The request was refused (${status}).`;
+}
+
 function toApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status ?? 0;
@@ -112,9 +120,7 @@ function toApiError(error: unknown): ApiError {
       | { message?: unknown; errors?: unknown }
       | undefined;
     const message =
-      (typeof data?.message === "string" ? data.message : null) ??
-      error.message ??
-      `Request failed with status ${status}`;
+      typeof data?.message === "string" ? data.message : withoutMessage(status);
     return new ApiError(message, status, data?.errors);
   }
   return new ApiError(

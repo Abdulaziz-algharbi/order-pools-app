@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { useFetch } from "@/hooks/useFetch";
-import { deleteOffer, getOffer, updateOwnOffer } from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { deleteOffer, updateOwnOffer } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { ImageGallery } from "@/components/domain/ImageGallery";
 import { ImageUploader } from "@/components/domain/ImageUploader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useAction } from "@/hooks/useAction";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/Field";
@@ -20,7 +24,7 @@ import {
   omrPriceError,
   wholeQuantityError,
 } from "@/lib/pool-pricing";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import { MAX_OFFER_IMAGES } from "@/lib/cloudinary";
 import type { ImageRef, ProductOfferUnit } from "@/types/domain";
 
@@ -44,7 +48,9 @@ export function SupplierOfferDetailPage() {
   const { offerId } = useParams<{ offerId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data: offer, isLoading, error, refetch } = useFetch(() => getOffer(offerId!), [offerId]);
+  const offerQuery = useQuery(queries.offer(offerId!));
+  const offer = offerQuery.data;
+  const { isLoading, error, retry } = loadState(offerQuery);
 
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState<EditForm | null>(null);
@@ -54,10 +60,13 @@ export function SupplierOfferDetailPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const withdraw = useAction(deleteOffer, {
+    failed: "Could not withdraw the offer.",
+    onDone: () => navigate("/supplier/offers"),
+  });
 
   if (isLoading) return <PageSpinner label="Loading offer…" />;
-  if (error || !offer) return <ErrorState title="Offer not found" onRetry={refetch} />;
+  if (error || !offer) return <ErrorState error={error} onRetry={retry} />;
 
   const canEdit = EDITABLE_STATUSES.includes(offer.status);
 
@@ -104,22 +113,11 @@ export function SupplierOfferDetailPage() {
         totalWholesalePrice: Number(form.totalWholesalePrice),
       });
       setEditOpen(false);
-      refetch();
+      void offerQuery.refetch();
     } catch (e) {
-      setEditError(e instanceof ApiError ? e.message : "Could not update offer.");
+      setEditError(apiErrorMessage(e, "Could not update offer."));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    setDeleting(true);
-    try {
-      await deleteOffer(offer._id);
-      navigate("/supplier/offers");
-    } catch {
-      setDeleting(false);
-      setDeleteOpen(false);
     }
   };
 
@@ -179,7 +177,10 @@ export function SupplierOfferDetailPage() {
               <Button variant="outline" onClick={openEdit}>
                 Edit offer
               </Button>
-              <Button variant="danger" onClick={() => setDeleteOpen(true)}>
+              <Button variant="danger" onClick={() => {
+                withdraw.reset();
+                setDeleteOpen(true);
+              }}>
                 Withdraw offer
               </Button>
             </div>
@@ -282,21 +283,15 @@ export function SupplierOfferDetailPage() {
         </Modal>
       )}
 
-      <Modal
+      <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title="Withdraw this offer?"
         description="This removes the offer from admin review. This cannot be undone."
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleDelete} isLoading={deleting}>
-              Withdraw
-            </Button>
-          </>
-        }
+        confirmLabel="Withdraw"
+        danger
+        action={withdraw}
+        onConfirm={() => withdraw.run(offer._id)}
       />
     </div>
   );

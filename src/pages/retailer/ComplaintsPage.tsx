@@ -1,12 +1,8 @@
 import { useState } from "react";
-import { useFetch } from "@/hooks/useFetch";
-import {
-  createComplaint,
-  listComplaints,
-  listMyParticipants,
-  listPools,
-  updateOwnComplaint,
-} from "@/services/api";
+import { useQuery } from "@tanstack/react-query";
+import { createComplaint, updateOwnComplaint } from "@/services/api";
+import { loadState } from "@/hooks/loadState";
+import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -17,13 +13,18 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Spinner";
 import { AlertIcon, PlusIcon } from "@/components/ui/icons";
-import { ApiError } from "@/lib/http";
+import { apiErrorMessage } from "@/lib/http";
 import type { Complaint, ComplaintPriority } from "@/types/domain";
 
 export function ComplaintsPage() {
-  const { data: complaints, isLoading, error, refetch } = useFetch(() => listComplaints(), []);
-  const { data: participants } = useFetch(() => listMyParticipants(), []);
-  const { data: pools } = useFetch(() => listPools(), []);
+  const complaintsQuery = useQuery(queries.complaints());
+  const complaints = complaintsQuery.data;
+  const { isLoading, error, retry } = loadState(complaintsQuery);
+  const participantsQuery = useQuery(queries.myParticipants());
+  const poolsQuery = useQuery(queries.pools());
+  const participants = participantsQuery.data;
+  const pools = poolsQuery.data;
+  const choices = loadState(participantsQuery, poolsQuery);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -64,9 +65,9 @@ export function ComplaintsPage() {
       });
       setCreateOpen(false);
       resetForm();
-      refetch();
+      void complaintsQuery.refetch();
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Could not submit complaint.");
+      setFormError(apiErrorMessage(e, "Could not submit complaint."));
     } finally {
       setSubmitting(false);
     }
@@ -98,9 +99,9 @@ export function ComplaintsPage() {
         priority: editPriority,
       });
       setEditTarget(null);
-      refetch();
+      void complaintsQuery.refetch();
     } catch (e) {
-      setEditError(e instanceof ApiError ? e.message : "Could not update complaint.");
+      setEditError(apiErrorMessage(e, "Could not update complaint."));
     } finally {
       setEditSubmitting(false);
     }
@@ -124,7 +125,7 @@ export function ComplaintsPage() {
       />
 
       {error ? (
-        <ErrorState onRetry={refetch} />
+        <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -168,7 +169,7 @@ export function ComplaintsPage() {
 
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => !submitting && setCreateOpen(false)}
         title="New complaint"
         description="Tell us what happened — an administrator will review it."
         footer={
@@ -183,7 +184,12 @@ export function ComplaintsPage() {
         }
       >
         <div className="space-y-4">
-          <FieldWrapper label="Related pool" htmlFor="pool" required>
+          <FieldWrapper
+            label="Related pool"
+            htmlFor="pool"
+            error={choices.error ? apiErrorMessage(choices.error, "Couldn't load your pools.") : undefined}
+            required
+          >
             <Select id="pool" value={poolId} onChange={(e) => setPoolId(e.target.value)}>
               <option value="">Select a pool</option>
               {myPools.map((p) => (
@@ -211,7 +217,7 @@ export function ComplaintsPage() {
 
       <Modal
         open={!!editTarget}
-        onClose={() => setEditTarget(null)}
+        onClose={() => !editSubmitting && setEditTarget(null)}
         title="Edit complaint"
         footer={
           <>
