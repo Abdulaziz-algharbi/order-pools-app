@@ -21,6 +21,8 @@ const ICONS: Record<AppNotification["type"], string> = {
   PAYMENT_REFUND_FAILED: "🔁",
   PAYMENTS_STUCK: "⏳",
   PAYMENT_REFUND_DELAYED: "⏳",
+  PAYOUT_CREATED: "💰",
+  PAYOUT_PAID: "✅",
 };
 
 interface NotificationItemProps {

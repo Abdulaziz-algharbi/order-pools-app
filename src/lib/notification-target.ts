@@ -47,6 +47,12 @@ const SUPPLIER_OFFER: Target = {
   pages: { supplier: (id) => `/supplier/offers/${id}` },
 };
 
+// What the supplier is owed, and whether it was paid.
+const SUPPLIER_PAYOUTS: Target = {
+  resource: "POOL",
+  pages: { supplier: () => "/supplier/payouts" },
+};
+
 const TARGETS: Record<NotificationType, Target> = {
   PAYMENT_COMPLETED: RETAILER_JOIN,
   PAYMENT_FAILED: RETAILER_JOIN,
@@ -104,6 +110,8 @@ const TARGETS: Record<NotificationType, Target> = {
   },
   // The refused refund, as the retailer hears of it.
   PAYMENT_REFUND_DELAYED: RETAILER_JOIN,
+  PAYOUT_CREATED: SUPPLIER_PAYOUTS,
+  PAYOUT_PAID: SUPPLIER_PAYOUTS,
 };
 
 /** The page to open for `notification` in `panel`, or null for none. */

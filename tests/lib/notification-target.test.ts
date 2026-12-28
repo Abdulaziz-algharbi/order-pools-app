@@ -54,6 +54,8 @@ const CASES: [NotificationType, NotificationResource, Record<Panel, string | nul
   ["PAYMENT_REFUND_FAILED", payment, { retailer: null, supplier: null, admin: "/admin/payments?payment=pay-1" }],
   ["PAYMENTS_STUCK", payment, { retailer: null, supplier: null, admin: "/admin/payments?payment=pay-1" }],
   ["PAYMENT_REFUND_DELAYED", pool, { retailer: "/retailer/joins?pool=pool-1", supplier: null, admin: null }],
+  ["PAYOUT_CREATED", pool, { retailer: null, supplier: "/supplier/payouts", admin: null }],
+  ["PAYOUT_PAID", pool, { retailer: null, supplier: "/supplier/payouts", admin: null }],
 ];
 
 const PANELS: Panel[] = ["retailer", "supplier", "admin"];

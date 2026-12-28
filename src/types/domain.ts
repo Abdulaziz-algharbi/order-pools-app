@@ -301,7 +301,9 @@ export type NotificationType =
   | "POOL_CANCELLED"
   | "PAYMENT_REFUND_FAILED"
   | "PAYMENTS_STUCK"
-  | "PAYMENT_REFUND_DELAYED";
+  | "PAYMENT_REFUND_DELAYED"
+  | "PAYOUT_CREATED"
+  | "PAYOUT_PAID";
 
 export type NotificationPriority = "LOW" | "NORMAL" | "HIGH";
 
