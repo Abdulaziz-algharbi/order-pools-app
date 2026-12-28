@@ -28,6 +28,15 @@ on:
         default: dev
         options: [dev]
 
+# One run at a time per environment: otherwise an older commit whose tests
+# take longer would be deployed over a newer one. A run is never cut off
+# halfway. Of several waiting only the newest is kept, so a commit pushed in
+# between may be skipped, tests included: the newer one contains it.
+# (Re-running an old run still deploys that old commit.)
+concurrency:
+  group: deploy-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
 permissions:
   id-token: write
   contents: read
