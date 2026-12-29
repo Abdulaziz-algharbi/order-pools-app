@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { ErrorText } from "@/components/ui/ErrorText";
 import { FieldWrapper } from "@/components/ui/Field";
 import { MAX_OFFER_IMAGES } from "@/lib/cloudinary";
-import { emptyOfferForm, offerFormErrors, offerInput, type OfferFormErrors } from "@/lib/offer-form";
+import { emptyOfferForm, offerFormErrors, offerInput } from "@/lib/offer-form";
 import type { UploadedImage } from "@/types/domain";
 
 export function CreateOfferPage() {
@@ -22,7 +22,9 @@ export function CreateOfferPage() {
   // Uploaded as soon as they're picked; sent with the offer, in order.
   const [images, setImages] = useState<UploadedImage[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [errors, setErrors] = useState<OfferFormErrors>({});
+  // Shown from the first try on, each until it's put right.
+  const [tried, setTried] = useState(false);
+  const errors = tried ? offerFormErrors(form) : {};
   const submit = useAction(createOffer, {
     failed: "Could not submit offer.",
     onDone: () => navigate("/supplier/offers"),
@@ -31,9 +33,8 @@ export function CreateOfferPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     submit.reset();
-    const found = offerFormErrors(form);
-    setErrors(found);
-    if (Object.keys(found).length === 0) submit.run({ ...offerInput(form), images });
+    setTried(true);
+    if (Object.keys(offerFormErrors(form)).length === 0) submit.run({ ...offerInput(form), images });
   };
 
   return (
@@ -44,7 +45,7 @@ export function CreateOfferPage() {
 
       <Card>
         <CardContent>
-          <h1 className="mb-1 font-heading text-xl font-semibold text-primary">New supplier offer</h1>
+          <h2 className="mb-1 font-heading text-xl font-semibold text-primary">New supplier offer</h2>
           <p className="mb-6 text-sm text-slate-500">
             This will be sent to an administrator for review before it can become an active pool.
           </p>

@@ -76,7 +76,7 @@ export function AdminMetPoolsPage() {
                   {formatNumber(pool.targetQuantity)} {pool.unit.toLowerCase()} across {pool.participantCount} retailers
                 </p>
                 <p className="text-sm text-slate-500">Deadline was {formatDate(pool.endDate)}</p>
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
                   <Button size="sm" variant="outline" onClick={() => navigate(`/admin/pools/${pool._id}`)}>
                     View details
                   </Button>

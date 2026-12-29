@@ -180,3 +180,15 @@ describe("CreateOfferPage — whole-offer price", () => {
     expect(mockedCreateOffer).not.toHaveBeenCalled();
   });
 });
+
+it("shows what's missing on submit, each until it's put right", async () => {
+  mockedUseAuth.mockReturnValue(authValue(makeUser({ roles: ["SUPPLIER"], isVerified: true })));
+  renderPage();
+  await userEvent.click(screen.getByRole("button", { name: /submit offer/i }));
+  expect(screen.getByText("Product name is required.")).toBeInTheDocument();
+
+  await userEvent.type(screen.getByLabelText(/Product name/), "R");
+
+  expect(screen.queryByText("Product name is required.")).not.toBeInTheDocument();
+  expect(screen.getByText("Description is required.")).toBeInTheDocument();
+});

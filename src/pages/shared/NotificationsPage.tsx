@@ -3,12 +3,13 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { NotificationItem } from "@/components/domain/NotificationItem";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import { BellIcon } from "@/components/ui/icons";
 
 export function NotificationsPage() {
-  const { notifications, isLoading, unreadCount, markAllRead, isRead, openNotification } = useNotifications();
+  const { notifications, isLoading, error, unreadCount, markAllRead, isRead, openNotification, refresh } = useNotifications();
 
   return (
     <div>
@@ -30,6 +31,8 @@ export function NotificationsPage() {
             <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void refresh()} />
       ) : notifications.length === 0 ? (
         <EmptyState icon={<BellIcon className="h-8 w-8" />} title="No notifications" description="You're all caught up." />
       ) : (

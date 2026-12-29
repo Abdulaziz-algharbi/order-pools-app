@@ -11,7 +11,6 @@ export interface PoolFilter {
 // Newest first; the backend filters within what the caller may see.
 export async function listPools(filter?: PoolFilter): Promise<Pool[]> {
   return getAll<Pool>("/pools", {
-    ...panelScope(),
     ...statusQuery(filter?.status),
     ...(filter?.joined ? { joined: true } : {}),
   });
@@ -27,7 +26,7 @@ export async function listPoolsPage(filter: PoolPageFilter, page: number, limit:
   const search = filter.search?.trim();
   return getPage<Pool>(
     "/pools",
-    { ...panelScope(), ...statusQuery(filter.status), ...(search ? { search } : {}) },
+    { ...statusQuery(filter.status), ...(search ? { search } : {}) },
     page,
     limit,
   );

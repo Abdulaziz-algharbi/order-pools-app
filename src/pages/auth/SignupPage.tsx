@@ -64,10 +64,7 @@ export function SignupPage() {
             <AccountFields idPrefix="su" value={account} onChange={setAccount} />
 
             <div className="border-t border-slate-100 pt-4">
-              <p className="mb-2 text-sm font-medium text-primary">
-                Delivery address<span className="text-red-500"> *</span>
-              </p>
-              <AddressFields value={address} onChange={setAddress} />
+              <AddressFields legend="Delivery address" value={address} onChange={setAddress} />
             </div>
 
             <ErrorText>{error}</ErrorText>

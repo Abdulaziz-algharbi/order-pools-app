@@ -2,8 +2,7 @@ import { request } from "@/lib/http";
 import { type Envelope, type Paged, getAll, getPage } from "./shared";
 import type { Payment } from "@/types/domain";
 
-// The caller's own, or everyone's for an ADMIN: what each of these answers
-// is limited by the backend.
+// The caller's own, or everyone's in the admin panel (panelScope).
 export async function listMyPayments(): Promise<Payment[]> {
   return getAll<Payment>("/payments");
 }

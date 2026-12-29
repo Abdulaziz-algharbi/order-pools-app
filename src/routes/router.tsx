@@ -1,45 +1,56 @@
+import { Suspense } from "react";
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { RootRedirect } from "@/routes/RootRedirect";
 import { ProtectedRoute } from "@/routes/ProtectedRoute";
+import { lazyPages } from "@/routes/lazy-pages";
+import { PageSpinner } from "@/components/ui/Spinner";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { SignupPage } from "@/pages/auth/SignupPage";
 import { VerifyEmailPage } from "@/pages/auth/VerifyEmailPage";
 import { CrashPage } from "@/pages/CrashPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
-import { NotificationsPage } from "@/pages/shared/NotificationsPage";
-import { ProfilePage } from "@/pages/shared/ProfilePage";
-import { PaymentResultPage } from "@/pages/shared/PaymentResultPage";
-import { AddressBookPage } from "@/pages/shared/AddressBookPage";
 
-import { RetailerDashboard } from "@/pages/retailer/RetailerDashboard";
-import { PoolsBrowsePage } from "@/pages/retailer/PoolsBrowsePage";
-import { PoolDetailPage } from "@/pages/retailer/PoolDetailPage";
-import { MyJoinsPage } from "@/pages/retailer/MyJoinsPage";
-import { TrackDeliveryPage } from "@/pages/retailer/TrackDeliveryPage";
-import { ComplaintsPage } from "@/pages/retailer/ComplaintsPage";
+// Each panel's pages are one file, fetched when the panel is first opened:
+// a retailer never downloads the admin's. The rest is needed at once.
+const shared = lazyPages(() => import("@/pages/shared"));
+const retailer = lazyPages(() => import("@/pages/retailer"));
+const supplier = lazyPages(() => import("@/pages/supplier"));
+const admin = lazyPages(() => import("@/pages/admin"));
 
-import { SupplierDashboard } from "@/pages/supplier/SupplierDashboard";
-import { SupplierPoolsPage } from "@/pages/supplier/SupplierPoolsPage";
-import { SupplierPoolDetailPage } from "@/pages/supplier/SupplierPoolDetailPage";
-import { SupplierOffersPage } from "@/pages/supplier/SupplierOffersPage";
-import { SupplierOfferDetailPage } from "@/pages/supplier/SupplierOfferDetailPage";
-import { CreateOfferPage } from "@/pages/supplier/CreateOfferPage";
-import { SupplierPoolHistoryPage } from "@/pages/supplier/SupplierPoolHistoryPage";
-import { SupplierPayoutsPage } from "@/pages/supplier/SupplierPayoutsPage";
+const NotificationsPage = shared("NotificationsPage");
+const ProfilePage = shared("ProfilePage");
+const PaymentResultPage = shared("PaymentResultPage");
+const AddressBookPage = shared("AddressBookPage");
 
-import { AdminDashboard } from "@/pages/admin/AdminDashboard";
-import { AdminOffersPage } from "@/pages/admin/AdminOffersPage";
-import { AdminOffersHistoryPage } from "@/pages/admin/AdminOffersHistoryPage";
-import { AdminActivePoolsPage } from "@/pages/admin/AdminActivePoolsPage";
-import { AdminMetPoolsPage } from "@/pages/admin/AdminMetPoolsPage";
-import { AdminPoolHistoryPage } from "@/pages/admin/AdminPoolHistoryPage";
-import { AdminPoolDetailPage } from "@/pages/admin/AdminPoolDetailPage";
-import { AdminTrackPoolsPage } from "@/pages/admin/AdminTrackPoolsPage";
-import { AdminComplaintsPage } from "@/pages/admin/AdminComplaintsPage";
-import { AdminSuppliersPage } from "@/pages/admin/AdminSuppliersPage";
-import { AdminRetailersPage } from "@/pages/admin/AdminRetailersPage";
-import { AdminPayoutsPage } from "@/pages/admin/AdminPayoutsPage";
-import { AdminPaymentsPage } from "@/pages/admin/AdminPaymentsPage";
+const RetailerDashboard = retailer("RetailerDashboard");
+const PoolsBrowsePage = retailer("PoolsBrowsePage");
+const PoolDetailPage = retailer("PoolDetailPage");
+const MyJoinsPage = retailer("MyJoinsPage");
+const TrackDeliveryPage = retailer("TrackDeliveryPage");
+const ComplaintsPage = retailer("ComplaintsPage");
+
+const SupplierDashboard = supplier("SupplierDashboard");
+const SupplierPoolsPage = supplier("SupplierPoolsPage");
+const SupplierPoolDetailPage = supplier("SupplierPoolDetailPage");
+const SupplierOffersPage = supplier("SupplierOffersPage");
+const SupplierOfferDetailPage = supplier("SupplierOfferDetailPage");
+const CreateOfferPage = supplier("CreateOfferPage");
+const SupplierPoolHistoryPage = supplier("SupplierPoolHistoryPage");
+const SupplierPayoutsPage = supplier("SupplierPayoutsPage");
+
+const AdminDashboard = admin("AdminDashboard");
+const AdminOffersPage = admin("AdminOffersPage");
+const AdminOffersHistoryPage = admin("AdminOffersHistoryPage");
+const AdminActivePoolsPage = admin("AdminActivePoolsPage");
+const AdminMetPoolsPage = admin("AdminMetPoolsPage");
+const AdminPoolHistoryPage = admin("AdminPoolHistoryPage");
+const AdminPoolDetailPage = admin("AdminPoolDetailPage");
+const AdminTrackPoolsPage = admin("AdminTrackPoolsPage");
+const AdminComplaintsPage = admin("AdminComplaintsPage");
+const AdminSuppliersPage = admin("AdminSuppliersPage");
+const AdminRetailersPage = admin("AdminRetailersPage");
+const AdminPayoutsPage = admin("AdminPayoutsPage");
+const AdminPaymentsPage = admin("AdminPaymentsPage");
 
 export const routes: RouteObject[] = [
   {
@@ -51,7 +62,14 @@ export const routes: RouteObject[] = [
       { path: "/signup", element: <SignupPage /> },
       // Public — opened from the emailed link, possibly signed out or on another device.
       { path: "/verify-email", element: <VerifyEmailPage /> },
-      { path: "/payments/:paymentId/result", element: <PaymentResultPage /> },
+      {
+        path: "/payments/:paymentId/result",
+        element: (
+          <Suspense fallback={<PageSpinner />}>
+            <PaymentResultPage />
+          </Suspense>
+        ),
+      },
 
       {
         path: "/retailer",

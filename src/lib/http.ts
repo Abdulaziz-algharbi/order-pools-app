@@ -75,6 +75,8 @@ interface RequestOptions {
    *  creation) where a 401 is a real failure, not an expired session to
    *  silently retry after refreshing. */
   auth?: boolean;
+  /** As nobody, even when someone is signed in: no cookies are sent. */
+  anonymous?: boolean;
 }
 
 /** The session goes on, is over, or nobody could tell (then: why not). */
@@ -155,13 +157,14 @@ export async function request<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = "GET", body, query, auth = true } = options;
+  const { method = "GET", body, query, anonymous = false, auth = !anonymous } = options;
 
   const config: AxiosRequestConfig = {
     url: path,
     method,
     params: query,
     data: body,
+    withCredentials: !anonymous,
   };
 
   try {

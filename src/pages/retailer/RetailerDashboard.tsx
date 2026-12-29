@@ -9,7 +9,7 @@ import { PoolCard } from "@/components/domain/PoolCard";
 import { NotificationItem } from "@/components/domain/NotificationItem";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { Skeleton } from "@/components/ui/Spinner";
+import { PageSpinner, Skeleton } from "@/components/ui/Spinner";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { PackageIcon } from "@/components/ui/icons";
 import { poolProgress } from "@/lib/utils";
@@ -21,7 +21,8 @@ export function RetailerDashboard() {
   const poolsQuery = useQuery(queries.pools({ status: "OPEN" }));
   const pools = poolsQuery.data;
   const { isLoading, error, retry } = loadState(poolsQuery);
-  const { notifications, unreadCount, isRead, openNotification } = useNotifications();
+  const inbox = useNotifications();
+  const { notifications, isRead, openNotification } = inbox;
 
   const activeJoinCount = (participants ?? []).filter((p) => p.status !== "WITHDRAWN").length;
   const closingSoon = (pools ?? [])
@@ -51,7 +52,7 @@ export function RetailerDashboard() {
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Unread notifications</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{unreadCount}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{inbox.isLoading || inbox.error ? "—" : inbox.unreadCount}</p>
           </CardContent>
         </Card>
       </div>
@@ -100,7 +101,11 @@ export function RetailerDashboard() {
       <section>
         <PageHeader title="Recent notifications" />
         <Card className="overflow-hidden p-0">
-          {notifications.length === 0 ? (
+          {inbox.error ? (
+            <ErrorState error={inbox.error} onRetry={inbox.refresh} />
+          ) : inbox.isLoading ? (
+            <PageSpinner />
+          ) : notifications.length === 0 ? (
             <EmptyState title="No notifications yet" className="border-0" />
           ) : (
             <div className="divide-y divide-slate-100">

@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { usePagedList } from "@/hooks/usePagedList";
 import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -13,7 +12,6 @@ import type { Pool } from "@/types/domain";
 const PAGE_SIZE = 20;
 
 export function AdminPoolHistoryPage() {
-  const navigate = useNavigate();
   const { items: pools, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
     queries.poolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
   );
@@ -58,7 +56,7 @@ export function AdminPoolHistoryPage() {
             isLoading={isLoading}
             emptyTitle="No historical pools yet"
             renderMobileTitle={(p) => p.productName}
-            onRowClick={(p) => navigate(`/admin/pools/${p._id}`)}
+            rowHref={(p) => `/admin/pools/${p._id}`}
           />
           <Pagination page={page} pageCount={pageCount} onPageChange={goToPage} />
         </>

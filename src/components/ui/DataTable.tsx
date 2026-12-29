@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Spinner";
@@ -13,6 +14,13 @@ export interface Column<T> {
   hideOnMobileCard?: boolean;
 }
 
+// A click beside the row's link counts as one on it, except on the row's own
+// buttons and links.
+function followRowLink(e: MouseEvent<HTMLElement>) {
+  if ((e.target as Element).closest("a, button")) return;
+  e.currentTarget.querySelector<HTMLAnchorElement>("a[data-row-link]")?.click();
+}
+
 interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
@@ -20,7 +28,12 @@ interface DataTableProps<T> {
   isLoading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
-  onRowClick?: (row: T) => void;
+  /**
+   * The page a row opens. The first column (the title, on a mobile card) is
+   * the link, for the keyboard and screen readers; a click anywhere else in
+   * the row follows it too.
+   */
+  rowHref?: (row: T) => string;
   /** Heading shown at the top of each mobile card. Defaults to the first column's value. */
   renderMobileTitle?: (row: T) => ReactNode;
   /** The row a link pointed at (see useLinkedItem), highlighted. */
@@ -34,10 +47,18 @@ export function DataTable<T>({
   isLoading,
   emptyTitle = "Nothing here yet",
   emptyDescription,
-  onRowClick,
+  rowHref,
   renderMobileTitle,
   isRowLinked,
 }: DataTableProps<T>) {
+  const titled = (row: T, title: ReactNode) =>
+    rowHref ? (
+      <Link to={rowHref(row)} data-row-link className="block hover:underline">
+        {title}
+      </Link>
+    ) : (
+      title
+    );
 
   if (isLoading) {
     return (
@@ -61,7 +82,7 @@ export function DataTable<T>({
           <thead className="border-b border-slate-100 bg-slate-50/60">
             <tr>
               {columns.map((col) => (
-                <th key={col.key} className="whitespace-nowrap px-4 py-3 font-medium text-slate-500">
+                <th key={col.key} scope="col" className="whitespace-nowrap px-4 py-3 font-medium text-slate-500">
                   {col.header}
                 </th>
               ))}
@@ -71,16 +92,16 @@ export function DataTable<T>({
             {data.map((row) => (
               <tr
                 key={rowKey(row)}
-                onClick={() => onRowClick?.(row)}
+                onClick={rowHref && followRowLink}
                 {...linkedItemAttrs(!!isRowLinked?.(row))}
                 className={cn(
-                  onRowClick && "cursor-pointer hover:bg-slate-50",
+                  rowHref && "cursor-pointer hover:bg-slate-50",
                   isRowLinked?.(row) && "bg-secondary/10",
                 )}
               >
-                {columns.map((col) => (
+                {columns.map((col, i) => (
                   <td key={col.key} className={cn("px-4 py-3 align-middle", col.className)}>
-                    {col.render(row)}
+                    {i === 0 ? titled(row, col.render(row)) : col.render(row)}
                   </td>
                 ))}
               </tr>
@@ -94,16 +115,16 @@ export function DataTable<T>({
         {data.map((row) => (
           <div
             key={rowKey(row)}
-            onClick={() => onRowClick?.(row)}
+            onClick={rowHref && followRowLink}
             {...linkedItemAttrs(!!isRowLinked?.(row))}
             className={cn(
               "rounded-xl border border-slate-200 bg-white p-4",
-              onRowClick && "cursor-pointer active:bg-slate-50",
+              rowHref && "cursor-pointer active:bg-slate-50",
               isRowLinked?.(row) && LINKED_ITEM_CLASS,
             )}
           >
             <div className="mb-2 font-medium text-primary">
-              {renderMobileTitle ? renderMobileTitle(row) : columns[0]?.render(row)}
+              {titled(row, renderMobileTitle ? renderMobileTitle(row) : columns[0]?.render(row))}
             </div>
             {columns
               .filter((col) => !col.hideOnMobileCard && !(!renderMobileTitle && col === columns[0]))

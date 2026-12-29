@@ -6,7 +6,7 @@ export interface ReviewFilter {
   status?: ReviewRequestStatus;
 }
 
-// The caller's own, or everyone's for an ADMIN; the same for removal requests.
+// The caller's own, or everyone's in the admin panel; the same for removal requests.
 export async function listSupplierRequests(filter?: ReviewFilter): Promise<SupplierRequest[]> {
   return getAll<SupplierRequest>("/supplier-requests", statusQuery(filter?.status));
 }

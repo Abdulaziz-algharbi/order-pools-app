@@ -7,7 +7,7 @@ import type { AppNotification } from "@/types/domain";
 // their own entry. Also scoped to the current panel (panelScope): each
 // panel shows its own notifications plus panel-agnostic ones.
 export async function listNotifications(): Promise<AppNotification[]> {
-  return getAll<AppNotification>("/notifications", panelScope());
+  return getAll<AppNotification>("/notifications");
 }
 
 export async function markNotificationRead(id: string, isRead = true): Promise<AppNotification> {

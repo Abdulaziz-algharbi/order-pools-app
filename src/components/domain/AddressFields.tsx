@@ -1,4 +1,5 @@
-import { Input } from "@/components/ui/Field";
+import { useId } from "react";
+import { FieldWrapper, Input } from "@/components/ui/Field";
 
 export interface AddressFieldsValue {
   location: string;
@@ -17,42 +18,40 @@ export const emptyAddressFields: AddressFieldsValue = {
 interface AddressFieldsProps {
   value: AddressFieldsValue;
   onChange: (next: AddressFieldsValue) => void;
-  /** Shown above the inputs — omit for a standalone form that has its own heading. */
+  /** What the address is for. Left out where a heading already says it. */
+  legend?: string;
+  /** Shown above the inputs. */
   hint?: string;
 }
 
 // The address shape every account needs at least one of at registration
 // (see AuthController.register), and every other form that takes one.
-export function AddressFields({ value, onChange, hint }: AddressFieldsProps) {
+export function AddressFields({ value, onChange, legend, hint }: AddressFieldsProps) {
+  const id = useId();
+  const input = (name: keyof AddressFieldsValue) => ({
+    id: `${id}-${name}`,
+    value: value[name],
+    onChange: (e: { target: { value: string } }) => onChange({ ...value, [name]: e.target.value }),
+  });
+
   return (
-    <div className="space-y-2">
+    <fieldset className="space-y-3">
+      {legend && <legend className="mb-2 text-sm font-semibold text-primary">{legend}</legend>}
       {hint && <p className="text-xs text-slate-500">{hint}</p>}
-      <Input
-        placeholder="Map link (location URL)"
-        aria-label="Map link (location URL)"
-        value={value.location}
-        onChange={(e) => onChange({ ...value, location: e.target.value })}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          placeholder="City"
-          aria-label="City"
-          value={value.city}
-          onChange={(e) => onChange({ ...value, city: e.target.value })}
-        />
-        <Input
-          placeholder="Region"
-          aria-label="Region"
-          value={value.region}
-          onChange={(e) => onChange({ ...value, region: e.target.value })}
-        />
+      <FieldWrapper label="Map link" htmlFor={`${id}-location`} hint="The address's link in Google Maps." required>
+        <Input type="url" placeholder="https://maps.app.goo.gl/…" {...input("location")} />
+      </FieldWrapper>
+      <div className="grid grid-cols-2 gap-3">
+        <FieldWrapper label="City" htmlFor={`${id}-city`} required>
+          <Input {...input("city")} />
+        </FieldWrapper>
+        <FieldWrapper label="Region" htmlFor={`${id}-region`} required>
+          <Input {...input("region")} />
+        </FieldWrapper>
       </div>
-      <Input
-        placeholder="Street (optional)"
-        aria-label="Street (optional)"
-        value={value.street}
-        onChange={(e) => onChange({ ...value, street: e.target.value })}
-      />
-    </div>
+      <FieldWrapper label="Street" htmlFor={`${id}-street`}>
+        <Input {...input("street")} />
+      </FieldWrapper>
+    </fieldset>
   );
 }

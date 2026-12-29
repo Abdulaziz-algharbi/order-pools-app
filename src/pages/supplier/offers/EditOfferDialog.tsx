@@ -8,7 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/context/AuthContext";
 import { useAction } from "@/hooks/useAction";
 import { MAX_OFFER_IMAGES } from "@/lib/cloudinary";
-import { offerFormErrors, offerFormOf, offerInput, type OfferFormErrors } from "@/lib/offer-form";
+import { offerFormErrors, offerFormOf, offerInput } from "@/lib/offer-form";
 import { updateOwnOffer, type UpdateOwnOfferInput } from "@/services/api";
 import type { ImageRef, ProductOffer } from "@/types/domain";
 
@@ -19,7 +19,9 @@ export function EditOfferDialog({ offer, onClose }: { offer: ProductOffer; onClo
   // The offer's current images plus any new uploads, in order.
   const [images, setImages] = useState<ImageRef[]>(offer.images);
   const [uploading, setUploading] = useState(false);
-  const [errors, setErrors] = useState<OfferFormErrors>({});
+  // Shown from the first try on, each until it's put right.
+  const [tried, setTried] = useState(false);
+  const errors = tried ? offerFormErrors(form) : {};
   const save = useAction((input: UpdateOwnOfferInput) => updateOwnOffer(offer._id, input), {
     failed: "Could not update offer.",
     onDone: onClose,
@@ -27,9 +29,8 @@ export function EditOfferDialog({ offer, onClose }: { offer: ProductOffer; onClo
 
   const handleSave = () => {
     save.reset();
-    const found = offerFormErrors(form);
-    setErrors(found);
-    if (Object.keys(found).length === 0) save.run({ ...offerInput(form), images });
+    setTried(true);
+    if (Object.keys(offerFormErrors(form)).length === 0) save.run({ ...offerInput(form), images });
   };
 
   return (

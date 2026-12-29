@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/Button";
+import { ErrorText } from "@/components/ui/ErrorText";
 import { FieldWrapper, Input } from "@/components/ui/Field";
 import { useAuth } from "@/context/AuthContext";
 import { apiErrorMessage } from "@/lib/http";
@@ -78,7 +79,7 @@ export function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </FieldWrapper>
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            <ErrorText>{error}</ErrorText>
             <Button type="submit" className="w-full" isLoading={isSubmitting}>
               Sign in
             </Button>

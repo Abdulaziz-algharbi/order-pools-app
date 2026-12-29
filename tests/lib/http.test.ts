@@ -65,6 +65,28 @@ describe("request() — cookie-based auth", () => {
     expect(header).toBe("csrf-abc");
   });
 
+  // An admin adding a supplier: the backend would ask whose address it is.
+  it("sends no cookies for an anonymous request, and doesn't refresh the session on a 401", async () => {
+    const credentials: string[] = [];
+    let refreshes = 0;
+    server.use(
+      http.post(`${API}/addresses`, ({ request }) => {
+        credentials.push(request.credentials);
+        return HttpResponse.json({ message: "no" }, { status: 401 });
+      }),
+      http.post(`${API}/auth/refresh`, () => {
+        refreshes += 1;
+        return HttpResponse.json({});
+      }),
+    );
+
+    await expect(request("/addresses", { method: "POST", body: {}, anonymous: true })).rejects.toThrow("no");
+    await expect(request("/addresses", { method: "POST", body: {}, auth: false })).rejects.toThrow("no");
+
+    expect(credentials).toEqual(["same-origin", "include"]);
+    expect(refreshes).toBe(0);
+  });
+
   it("does not store anything in localStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     server.use(http.post(`${API}/auth/login`, () => HttpResponse.json({ message: "ok" })));

@@ -3,6 +3,7 @@ import { uploadImage, type ImagePurpose } from "@/services/api";
 import { ACCEPTED_IMAGE_TYPES, cldUrl, imageFileError } from "@/lib/cloudinary";
 import { apiErrorMessage } from "@/lib/http";
 import { Button } from "@/components/ui/Button";
+import { ErrorText } from "@/components/ui/ErrorText";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CloseIcon, ImageIcon, TrashIcon } from "@/components/ui/icons";
 import type { ImageRef } from "@/types/domain";
@@ -207,7 +208,7 @@ export function ImageUploader<T extends ImageRef>({
               <div className="space-y-1 p-1.5">
                 {item.error ? (
                   <div className="flex items-start justify-between gap-1">
-                    <p className="text-xs text-red-600">{item.error}</p>
+                    <ErrorText className="text-xs">{item.error}</ErrorText>
                     <button
                       type="button"
                       onClick={() => dropPending(item.key)}
@@ -253,7 +254,7 @@ export function ImageUploader<T extends ImageRef>({
       </div>
 
       {rejected.length > 0 && (
-        <ul className="space-y-0.5 text-sm text-red-600">
+        <ul role="alert" className="space-y-0.5 text-sm text-red-600">
           {rejected.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}

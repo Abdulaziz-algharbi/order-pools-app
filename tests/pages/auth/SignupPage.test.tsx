@@ -31,7 +31,7 @@ it("trying again reuses the saved address, unless it was changed", async () => {
   );
   const user = userEvent.setup();
   for (const box of screen.getAllByRole("textbox")) {
-    await user.type(box, box.getAttribute("type") === "email" ? "a@b.co" : "x");
+    await user.type(box, ({ email: "a@b.co", url: "https://maps.test" })[box.getAttribute("type") ?? ""] ?? "x");
   }
   await user.type(screen.getByLabelText(/password/i), "long-enough");
   const submit = () => user.click(screen.getByRole("button", { name: /create|sign up/i }));
@@ -42,7 +42,7 @@ it("trying again reuses the saved address, unless it was changed", async () => {
   await vi.waitFor(() => expect(signup).toHaveBeenCalledTimes(2));
   expect(mockedAddress).toHaveBeenCalledTimes(1);
 
-  await user.type(screen.getByPlaceholderText("City"), "y");
+  await user.type(screen.getByLabelText(/^City/), "y");
   await submit();
   await vi.waitFor(() => expect(signup).toHaveBeenCalledTimes(3));
   expect(signup.mock.calls.map(([input]) => input.addresses)).toEqual([["address-1"], ["address-1"], ["address-2"]]);

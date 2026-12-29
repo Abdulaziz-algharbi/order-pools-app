@@ -1,6 +1,6 @@
 # Order Pool — Tech Stack
 
-> Derived from `package.json`, `src/`, and the sibling `order-pools-backend` repo on 2026-09-13. This is a snapshot — re-verify against the code before relying on it for anything load-bearing.
+> Derived from `package.json`, `src/`, and the sibling `order-pools-backend` repo on 2026-09-13, last updated 2026-12-29. This is a snapshot — re-verify against the code before relying on it for anything load-bearing.
 
 ## Summary
 
@@ -65,8 +65,7 @@ npm run lint      # ESLint across the project
 npm run preview   # serve the production build locally
 ```
 
-## Known gaps (as of this writing)
+## Known gaps
 
-- **Narrow automated tests.** Vitest + React Testing Library cover the auth/session layer (`npm test`); page-level UI correctness is still verified manually — run the dev server against a running backend and exercise the flow in a real browser.
-- **No route-based code splitting.** The production build is a single JS chunk (~120 KB gzipped as of this writing).
-- **No accessibility pass beyond the basics already in place** (keyboard navigation, focus management in modals, a full ARIA labeling audit).
+- **The first file is still about 140 KB gzipped**, nearly all of it libraries (React, React Router, axios, React Query). Each panel's own pages (6 to 10 KB) are fetched when it's opened.
+- **No automated accessibility or browser tests.** Component tests cover focus, labels and keyboard use; a real browser run is by hand.

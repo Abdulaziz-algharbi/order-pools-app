@@ -159,12 +159,12 @@ export function PoolDetailPage() {
             <LotPicker key={offered.currentQuantity} pool={offered} onChange={setQuantity} />
           )}
 
-          <FieldWrapper label="Delivery address" htmlFor="join-address" required>
-            {addressesState.isLoading ? (
-              <Spinner className="h-5 w-5" />
-            ) : addressesState.error ? (
-              <ErrorState title="Couldn't load your addresses" error={addressesState.error} onRetry={addressesState.retry} />
-            ) : addresses.length > 0 ? (
+          {addressesState.isLoading ? (
+            <Spinner className="h-5 w-5" />
+          ) : addressesState.error ? (
+            <ErrorState title="Couldn't load your addresses" error={addressesState.error} onRetry={addressesState.retry} />
+          ) : addresses.length > 0 ? (
+            <FieldWrapper label="Delivery address" htmlFor="join-address" required>
               <Select
                 id="join-address"
                 value={selectedAddressId}
@@ -176,16 +176,15 @@ export function PoolDetailPage() {
                   </option>
                 ))}
               </Select>
-            ) : (
-              <div className="rounded-lg border border-slate-200 p-3">
-                <AddressFields
-                  value={newAddress}
-                  onChange={setNewAddress}
-                  hint="You don't have a saved address yet — add one to continue."
-                />
-              </div>
-            )}
-          </FieldWrapper>
+            </FieldWrapper>
+          ) : (
+            <AddressFields
+              legend="Delivery address"
+              value={newAddress}
+              onChange={setNewAddress}
+              hint="You don't have a saved address yet — add one to continue."
+            />
+          )}
 
           <ErrorText>{formError}</ErrorText>
         </div>

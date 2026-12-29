@@ -43,6 +43,20 @@ beforeEach(() => {
 });
 
 describe("Topbar notifications", () => {
+  it("doesn't say there are none before it knows", async () => {
+    mockedUseNotifications.mockReturnValue({
+      notifications: [],
+      unreadCount: 0,
+      isLoading: true,
+    } as unknown as ReturnType<typeof useNotifications>);
+    renderTopbar("retailer");
+
+    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByText("No notifications")).not.toBeInTheDocument();
+  });
+
   const paid: AppNotification = {
     _id: "n1",
     recipients: [{ user_ref: "user-1", isRead: false }],
@@ -66,7 +80,7 @@ describe("Topbar notifications", () => {
     } as unknown as ReturnType<typeof useNotifications>);
     renderTopbar("retailer");
 
-    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Notifications/ }));
     await userEvent.click(screen.getByRole("button", { name: /Payment confirmed/ }));
 
     expect(openNotification).toHaveBeenCalledWith(paid);
@@ -77,7 +91,7 @@ describe("Topbar notifications", () => {
   it.each(["retailer", "supplier", "admin"] as const)("links to the %s notifications page", async (role) => {
     renderTopbar(role, { roles: ["RETAILER", "SUPPLIER", "ADMIN"] });
 
-    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Notifications/ }));
     await userEvent.click(screen.getByRole("button", { name: "View all" }));
 
     expect(screen.getByText("notifications page")).toBeInTheDocument();
@@ -99,7 +113,7 @@ describe("Topbar account button", () => {
 
     expect(accountButton()).toHaveTextContent("AS");
     // The initials are hidden from screen readers; the name says it.
-    expect(accountButton()).toHaveAccessibleName("Said Trading");
+    expect(accountButton()).toHaveAccessibleName("Account: Said Trading");
   });
 
   // There's an admin profile now, so the menu links to it on every panel.

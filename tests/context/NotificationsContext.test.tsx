@@ -114,6 +114,18 @@ describe("NotificationsProvider", () => {
     expect(screen.getByTestId("bell-n1")).toHaveTextContent("unread");
   });
 
+  it("reads a list that failed to load at the next check, even with nothing unread", async () => {
+    vi.useFakeTimers();
+    mockedApi.getUnreadNotificationCount.mockResolvedValue(0);
+    mockedApi.listNotifications.mockRejectedValueOnce(new Error("down"));
+    await renderStore();
+    expect(screen.queryByTestId("page-n1")).not.toBeInTheDocument();
+
+    await act(async () => vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLL_MS));
+
+    expect(screen.getByTestId("page-n1")).toBeInTheDocument();
+  });
+
   it("marks one read everywhere at once, then tells the server", async () => {
     await renderStore();
 

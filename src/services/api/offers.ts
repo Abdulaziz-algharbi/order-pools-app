@@ -1,5 +1,5 @@
 import { request } from "@/lib/http";
-import { type Envelope, create, type Paged, getPage, getAll, statusQuery } from "./shared";
+import { type Envelope, type Paged, create, getAll, getPage, panelScope, statusQuery } from "./shared";
 import type { ImageRef, Pool, ProductOffer, ProductOfferStatus, ProductOfferUnit, UploadedImage } from "@/types/domain";
 
 export interface OfferFilter {
@@ -23,7 +23,7 @@ export async function listOffersPage(
 }
 
 export async function getOffer(id: string): Promise<ProductOffer> {
-  const res = await request<Envelope<ProductOffer>>(`/offers/${id}`);
+  const res = await request<Envelope<ProductOffer>>(`/offers/${id}`, { query: panelScope() });
   return res.data;
 }
 
@@ -58,7 +58,12 @@ export interface UpdateOwnOfferInput {
 
 // The owning SUPPLIER's edit surface — product details/commercial terms.
 export async function updateOwnOffer(id: string, patch: UpdateOwnOfferInput): Promise<ProductOffer> {
-  const res = await request<Envelope<ProductOffer>>(`/offers/${id}`, { method: "PATCH", body: patch });
+  // Scoped: from an account that's an ADMIN too, it would be taken as a review.
+  const res = await request<Envelope<ProductOffer>>(`/offers/${id}`, {
+    method: "PATCH",
+    query: panelScope(),
+    body: patch,
+  });
   return res.data;
 }
 

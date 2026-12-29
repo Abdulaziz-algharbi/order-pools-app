@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useLinkedItem } from "@/hooks/useLinkedItem";
 import { LinkedItemNotice } from "@/components/domain/LinkedItemNotice";
@@ -26,8 +25,6 @@ interface JoinRow {
 }
 
 export function MyJoinsPage() {
-  const navigate = useNavigate();
-
   const participantsQuery = useQuery(queries.myParticipants());
   const participants = participantsQuery.data;
   const poolsQuery = useQuery(queries.pools({ joined: true }));
@@ -107,8 +104,7 @@ export function MyJoinsPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   cancelCheckout.reset();
                   setCancelTarget(r);
                 }}
@@ -117,8 +113,7 @@ export function MyJoinsPage() {
               </Button>
               <Button
                 size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   window.location.assign(checkoutUrl);
                 }}
               >
@@ -132,8 +127,7 @@ export function MyJoinsPage() {
             <Button
               size="sm"
               variant="outline"
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 leave.reset();
                 setLeaveTarget(r);
               }}
@@ -167,7 +161,7 @@ export function MyJoinsPage() {
           isLoading={isLoading}
           emptyTitle="You haven't joined any pools yet"
           emptyDescription="Browse active pools and join one to start saving on wholesale prices."
-          onRowClick={(r) => navigate(`/retailer/pools/${r.pool._id}`)}
+          rowHref={(r) => `/retailer/pools/${r.pool._id}`}
           renderMobileTitle={(r) => r.pool.productName}
           isRowLinked={(r) => linked.isLinked(r.pool._id)}
         />

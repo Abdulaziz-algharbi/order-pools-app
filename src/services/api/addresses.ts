@@ -1,5 +1,5 @@
 import { request } from "@/lib/http";
-import { type Envelope, create, getAll } from "./shared";
+import { type Envelope, create, getAll, panelScope } from "./shared";
 import type { Address } from "@/types/domain";
 
 export interface CreateAddressInput {
@@ -15,9 +15,10 @@ export async function listMyAddresses(): Promise<Address[]> {
 }
 
 // "/mine" needs a session: an expired one is refreshed and retried, where
-// the open POST /addresses would save the address for nobody.
+// the open POST /addresses would save the address for nobody. The panel is
+// sent because an ADMIN's address is always for someone else.
 export async function createAddress(input: CreateAddressInput): Promise<Address> {
-  return create<Address>("/addresses/mine", { body: input });
+  return create<Address>("/addresses/mine", { body: input, query: panelScope() });
 }
 
 export async function updateAddress(
@@ -35,9 +36,9 @@ export async function deleteAddress(id: string): Promise<void> {
   await request(`/addresses/${id}`, { method: "DELETE" });
 }
 
-// Unauthenticated on purpose — mirrors how a brand-new account creates its
-// first address before it has a token (see AuthController.register). Used
-// through useAccountAddress, which gives it to the account made next.
+// Saved for nobody yet: useAccountAddress gives it to the account made next.
+// Anonymous even from an ADMIN adding a supplier: the backend would ask them
+// which existing user it's for.
 export async function createUnlinkedAddress(input: CreateAddressInput): Promise<Address> {
-  return create<Address>("/addresses", { body: input, auth: false });
+  return create<Address>("/addresses", { body: input, anonymous: true });
 }

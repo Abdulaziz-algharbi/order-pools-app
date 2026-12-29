@@ -6,7 +6,7 @@ export interface ComplaintFilter {
   status?: ComplaintStatus | ComplaintStatus[];
 }
 
-// The caller's own, or everyone's for an ADMIN.
+// The caller's own, or everyone's in the admin panel (panelScope).
 export async function listComplaints(filter?: ComplaintFilter): Promise<Complaint[]> {
   return getAll<Complaint>("/complaints", statusQuery(filter?.status));
 }

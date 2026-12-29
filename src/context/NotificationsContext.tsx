@@ -27,6 +27,8 @@ export const NOTIFICATIONS_POLL_MS = 30_000;
 interface NotificationsContextValue {
   notifications: AppNotification[];
   isLoading: boolean;
+  /** Why the list could never be read; null once it has been. */
+  error: unknown;
   /** From the server (GET /notifications/unread-count), so the badge is
    *  right even for notifications the list hasn't loaded. */
   unreadCount: number;
@@ -60,6 +62,8 @@ export function NotificationsProvider({ panel, children }: { panel: Panel; child
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const loadedOnce = useRef(false);
   // The count as of the last read, for the poll to compare against without
   // restarting its timer on every change.
   const unreadCountRef = useRef(0);
@@ -75,8 +79,11 @@ export function NotificationsProvider({ panel, children }: { panel: Panel; child
       const [list, count] = await Promise.all([listNotifications(), getUnreadNotificationCount()]);
       setNotifications(list);
       applyCount(count);
-    } catch {
+      loadedOnce.current = true;
+      setError(null);
+    } catch (e) {
       // Keep what's shown; the next poll tries again.
+      if (!loadedOnce.current) setError(e);
     } finally {
       setIsLoading(false);
     }
@@ -93,7 +100,7 @@ export function NotificationsProvider({ panel, children }: { panel: Panel; child
       if (document.visibilityState !== "visible") return;
       try {
         const count = await getUnreadNotificationCount();
-        if (count !== unreadCountRef.current) await refresh();
+        if (count !== unreadCountRef.current || !loadedOnce.current) await refresh();
       } catch {
         // A missed check is retried on the next tick.
       }
@@ -175,8 +182,8 @@ export function NotificationsProvider({ panel, children }: { panel: Panel; child
   );
 
   const value = useMemo(
-    () => ({ notifications, isLoading, unreadCount, isRead, markRead, markAllRead, openNotification, refresh }),
-    [notifications, isLoading, unreadCount, isRead, markRead, markAllRead, openNotification, refresh],
+    () => ({ notifications, isLoading, error, unreadCount, isRead, markRead, markAllRead, openNotification, refresh }),
+    [notifications, isLoading, error, unreadCount, isRead, markRead, markAllRead, openNotification, refresh],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

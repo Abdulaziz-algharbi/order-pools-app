@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { loadState } from "@/hooks/loadState";
 import { queries } from "@/services/queries";
@@ -13,8 +12,6 @@ import { formatOmrAmount } from "@/lib/pool-pricing";
 import type { ProductOffer } from "@/types/domain";
 
 export function SupplierOffersPage() {
-  const navigate = useNavigate();
-
   const offersQuery = useQuery(queries.offers());
   const offers = offersQuery.data;
   const { isLoading, error, retry } = loadState(offersQuery);
@@ -59,7 +56,7 @@ export function SupplierOffersPage() {
           emptyTitle="No offers submitted yet"
           emptyDescription="Submit your first wholesale offer to start a pool."
           renderMobileTitle={(o) => o.name}
-          onRowClick={(o) => navigate(`/supplier/offers/${o._id}`)}
+          rowHref={(o) => `/supplier/offers/${o._id}`}
         />
       )}
     </div>

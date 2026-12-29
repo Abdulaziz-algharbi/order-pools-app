@@ -188,8 +188,8 @@ describe("the join dialog", () => {
     mockedApi.joinPool.mockRejectedValue(new ApiError("No answer from the payment provider", 502));
     open("/retailer/pools/pool-1");
     const dialog = await openDialog();
-    for (const field of ["Map link (location URL)", "City", "Region"]) {
-      await userEvent.type(await dialog.findByPlaceholderText(field), "x");
+    for (const field of [/^Map link/, /^City/, /^Region/]) {
+      await userEvent.type(await dialog.findByLabelText(field), "x");
     }
 
     await userEvent.click(dialog.getByRole("button", { name: "Continue to payment" }));

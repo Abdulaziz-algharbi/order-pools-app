@@ -47,12 +47,7 @@ export function AddSupplierDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="space-y-4">
         <AccountFields idPrefix="s" value={account} onChange={setAccount} forSomeoneElse />
-        <div>
-          <p className="mb-2 text-sm font-medium text-primary">
-            Address<span className="text-red-500"> *</span>
-          </p>
-          <AddressFields value={address} onChange={setAddress} />
-        </div>
+        <AddressFields legend="Address" value={address} onChange={setAddress} />
         <ErrorText>{add.error}</ErrorText>
       </div>
     </Modal>

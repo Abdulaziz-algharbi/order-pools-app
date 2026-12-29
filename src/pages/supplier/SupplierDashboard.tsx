@@ -22,7 +22,7 @@ export function SupplierDashboard() {
   const pendingOffers = offersQuery.data ?? [];
   const openPools = poolsQuery.data ?? [];
   const { isLoading, error, retry } = loadState(offersQuery, poolsQuery);
-  const { unreadCount } = useNotifications();
+  const inbox = useNotifications();
 
   const readyToFulfill = openPools.filter(
     (p) => poolProgress(p.targetQuantity - p.currentQuantity, p.targetQuantity) >= 80,
@@ -56,7 +56,7 @@ export function SupplierDashboard() {
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Unread notifications</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{unreadCount}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{inbox.isLoading || inbox.error ? "—" : inbox.unreadCount}</p>
           </CardContent>
         </Card>
       </div>

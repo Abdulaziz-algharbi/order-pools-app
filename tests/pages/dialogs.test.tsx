@@ -104,7 +104,7 @@ describe("adding a supplier", () => {
     await user.type(dialog().getByLabelText(/Phone/), filled.phoneNumber);
     await user.type(dialog().getByLabelText(/Temporary password/), filled.password);
     await user.type(dialog().getByLabelText(/Map link/), "https://maps.test");
-    await user.type(dialog().getByLabelText("City"), "Seeb");
+    await user.type(dialog().getByLabelText(/^City/), "Seeb");
   }
 
   it("needs every field but the street, then makes the account with its address", async () => {
@@ -117,7 +117,7 @@ describe("adding a supplier", () => {
     expect(dialog().getByRole("alert")).toHaveTextContent("All fields except street are required.");
     expect(mockedApi.createUnlinkedAddress).not.toHaveBeenCalled();
 
-    await user.type(dialog().getByLabelText("Region"), "Muscat");
+    await user.type(dialog().getByLabelText(/^Region/), "Muscat");
     await pressIn("Create");
     expect(await dialog().findByRole("alert")).toHaveTextContent("Somebody was faster");
     await pressIn("Create");
@@ -202,12 +202,12 @@ it("an address can be corrected twice in a row", async () => {
   open(<AddressBookPage />);
 
   await press("Edit");
-  await user.type(dialog().getByLabelText("City"), "b");
+  await user.type(dialog().getByLabelText(/^City/), "b");
   await pressIn("Save");
   await closed();
   expect(mockedApi.updateAddress).toHaveBeenCalledWith("a1", expect.objectContaining({ city: "Seebb", region: "Muscat" }));
   await press("Edit");
-  expect(dialog().getByLabelText("City")).toHaveValue("Seebb");
+  expect(dialog().getByLabelText(/^City/)).toHaveValue("Seebb");
 });
 
 describe("asking to become a supplier", () => {

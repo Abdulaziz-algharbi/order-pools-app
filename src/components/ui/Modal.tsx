@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { cn } from "@/lib/utils";
 
 interface ModalProps {
@@ -13,18 +14,8 @@ interface ModalProps {
 }
 
 export function Modal({ open, onClose, title, description, children, footer, className }: ModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+  const id = useId();
+  const dialog = useDialogFocus<HTMLDivElement>(open, onClose);
 
   if (!open) return null;
 
@@ -36,19 +27,26 @@ export function Modal({ open, onClose, title, description, children, footer, cla
         aria-hidden="true"
       />
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={description ? `${id}-description` : undefined}
+        tabIndex={-1}
         className={cn(
-          "relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:max-w-md sm:rounded-2xl",
+          "relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl outline-none sm:max-w-md sm:rounded-2xl",
           className,
         )}
       >
         <div className="mb-4">
-          <h2 id="modal-title" className="font-heading text-lg font-semibold text-primary">
+          <h2 id={`${id}-title`} className="font-heading text-lg font-semibold text-primary">
             {title}
           </h2>
-          {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+          {description && (
+            <p id={`${id}-description`} className="mt-1 text-sm text-slate-500">
+              {description}
+            </p>
+          )}
         </div>
         <div>{children}</div>
         {footer && <div className="mt-6 flex items-center justify-end gap-3">{footer}</div>}

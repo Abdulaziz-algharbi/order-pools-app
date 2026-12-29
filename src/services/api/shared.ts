@@ -3,11 +3,11 @@
 import { request } from "@/lib/http";
 import { activePanel, panelToRole } from "@/lib/panel";
 
-// `?as=<role>` for the endpoints whose visibility is the union of every
-// role the caller holds (pools, deliveries, notifications): a RETAILER +
-// SUPPLIER account browsing the supplier panel should only see its supplier
-// side. Derived from the current URL, so every caller gets it for free.
-// The backend only lets `as` narrow to a role the caller already holds.
+// `?as=<role>`: what an account with several roles may see is the union of
+// them, but a panel shows one side only (an ADMIN who is also a RETAILER
+// must not find everyone's payments under "My Joins"). Every list sends it
+// through getPage; a single read passes it itself. Derived from the current
+// URL. The backend only lets `as` narrow to a role the caller already holds.
 export function panelScope(): { as?: string } {
   const panel = activePanel();
   return panel ? { as: panelToRole(panel) } : {};
@@ -22,7 +22,7 @@ export interface Envelope<T> {
 }
 
 // POSTs a new document and returns it as saved.
-export async function create<T>(path: string, options: { body: unknown; auth?: boolean }): Promise<T> {
+export async function create<T>(path: string, options: { body: unknown; anonymous?: boolean; query?: Query }): Promise<T> {
   const res = await request<Envelope<T>>(path, { method: "POST", ...options });
   return res.data;
 }
@@ -42,7 +42,7 @@ const MAX_PAGE_SIZE = 100;
 // Every list endpoint answers one page, newest first. `page` starts at 1;
 // the backend caps `limit`, so pages are counted by what it applied.
 export async function getPage<T>(path: string, query: Query, page: number, limit: number): Promise<Paged<T>> {
-  const res = await request<Envelope<T[]>>(path, { query: { ...query, page, limit } });
+  const res = await request<Envelope<T[]>>(path, { query: { ...panelScope(), ...query, page, limit } });
   const total = res.total ?? res.data.length;
   return {
     items: res.data,
@@ -53,13 +53,16 @@ export async function getPage<T>(path: string, query: Query, page: number, limit
 }
 
 // The whole list, page by page, for a screen that shows all of it
-// (never to count, filter or look up a name: the backend does that). A list a user scrolls through should
-// use getPage instead. An item added meanwhile pushes the rest one place
-// down, so the same one can come back on two pages: kept once.
+// (never to count, filter or look up a name: the backend does that). A list
+// a user scrolls through should use getPage instead. An item added meanwhile
+// pushes the rest one place down, so the same one can come back on two
+// pages: kept once.
 export async function getAll<T extends { _id: string }>(path: string, query?: Query): Promise<T[]> {
-  const first = await getPage<T>(path, query, 1, MAX_PAGE_SIZE);
+  // Once: every page from the same panel, even if the user leaves it meanwhile.
+  const scoped = { ...panelScope(), ...query };
+  const first = await getPage<T>(path, scoped, 1, MAX_PAGE_SIZE);
   const rest = await Promise.all(
-    Array.from({ length: first.pageCount - 1 }, (_, i) => getPage<T>(path, query, i + 2, MAX_PAGE_SIZE)),
+    Array.from({ length: first.pageCount - 1 }, (_, i) => getPage<T>(path, scoped, i + 2, MAX_PAGE_SIZE)),
   );
   const items = [first, ...rest].flatMap((p) => p.items);
   return [...new Map(items.map((item) => [item._id, item])).values()];

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ErrorText } from "@/components/ui/ErrorText";
+import { PageSpinner } from "@/components/ui/Spinner";
 import { apiErrorMessage } from "@/lib/http";
 import { useAuth } from "@/context/AuthContext";
 import { Avatar } from "@/components/domain/Avatar";
@@ -19,15 +20,27 @@ import type { AppNotification } from "@/types/domain";
 import type { Panel } from "@/lib/panel";
 import { PANEL_LABEL, panelsFor } from "@/lib/panel";
 
-function useClickOutside(onOutside: () => void) {
+// Closes an open menu on a click anywhere else, or Escape (which gives the
+// focus back to its button, the first one inside).
+function useMenuClose(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!open) return;
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onOutside();
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      close();
+      ref.current?.querySelector("button")?.focus();
     };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [onOutside]);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, close]);
   return ref;
 }
 
@@ -44,10 +57,10 @@ export function Topbar({
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const notifRef = useClickOutside(() => setNotifOpen(false));
-  const profileRef = useClickOutside(() => setProfileOpen(false));
+  const notifRef = useMenuClose(notifOpen, () => setNotifOpen(false));
+  const profileRef = useMenuClose(profileOpen, () => setProfileOpen(false));
 
-  const { notifications, unreadCount, markAllRead, isRead, openNotification } = useNotifications();
+  const { notifications, isLoading: notificationsLoading, error: notificationsError, unreadCount, markAllRead, isRead, openNotification } = useNotifications();
 
   const otherPanels = user ? panelsFor(user).filter((p) => p !== role) : [];
 
@@ -94,7 +107,8 @@ export function Topbar({
             type="button"
             onClick={() => setNotifOpen((o) => !o)}
             className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-            aria-label="Notifications"
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+            aria-expanded={notifOpen}
           >
             <BellIcon className="h-5 w-5" />
             {unreadCount > 0 && (
@@ -118,7 +132,13 @@ export function Topbar({
                   </button>
                 )}
               </div>
-              {notifications.length === 0 ? (
+              {notificationsError ? (
+                <ErrorText className="px-4 py-6 text-center">
+                  {apiErrorMessage(notificationsError, "Couldn't load your notifications.")}
+                </ErrorText>
+              ) : notificationsLoading ? (
+                <PageSpinner />
+              ) : notifications.length === 0 ? (
                 <EmptyState title="No notifications" description="You're all caught up." className="border-0 py-10" />
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -150,6 +170,8 @@ export function Topbar({
           <button
             type="button"
             onClick={() => setProfileOpen((o) => !o)}
+            aria-label={`Account: ${displayName}`}
+            aria-expanded={profileOpen}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100"
           >
             {user ? (

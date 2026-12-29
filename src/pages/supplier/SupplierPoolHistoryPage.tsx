@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { usePagedList } from "@/hooks/usePagedList";
 import { queries } from "@/services/queries";
@@ -14,8 +13,6 @@ import type { Pool } from "@/types/domain";
 const PAGE_SIZE = 20;
 
 export function SupplierPoolHistoryPage() {
-  const navigate = useNavigate();
-
   const { items: pools, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
     queries.poolsPage({ status: ["COMPLETED", "CANCELLED"] }, n, PAGE_SIZE),
   );
@@ -79,7 +76,7 @@ export function SupplierPoolHistoryPage() {
             emptyTitle="No pool history yet"
             emptyDescription="Pools that have completed will appear here."
             renderMobileTitle={(p) => p.productName}
-            onRowClick={(p) => navigate(`/supplier/pools/${p._id}`)}
+            rowHref={(p) => `/supplier/pools/${p._id}`}
           />
           <Pagination page={page} pageCount={pageCount} onPageChange={goToPage} />
         </>

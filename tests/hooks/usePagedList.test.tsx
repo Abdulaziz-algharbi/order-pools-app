@@ -64,4 +64,17 @@ describe("usePagedList", () => {
 
     await waitFor(() => expect(result.current.search).toBe("?pool=p1&page=2"));
   });
+
+  // The page scrolls inside <main>, not in the window.
+  it("goes back to the top for another page", async () => {
+    const main = document.body.appendChild(document.createElement("main"));
+    main.scrollTo = vi.fn() as unknown as typeof main.scrollTo;
+    const { result } = renderHook(() => usePagedList(asQuery(fetchPage(3))), { wrapper: at("/x") });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => result.current.goToPage(2));
+
+    expect(main.scrollTo).toHaveBeenCalledWith({ top: 0 });
+    main.remove();
+  });
 });

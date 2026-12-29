@@ -41,7 +41,7 @@ export function usePagedList<T, Key extends QueryKey>(
   const goToPage = (next: number) => {
     setPage(next);
     if (sectionId) document.getElementById(sectionId)?.scrollIntoView?.();
-    else window.scrollTo?.({ top: 0 });
+    else document.querySelector("main")?.scrollTo?.({ top: 0 }); // the page scrolls in it, not in the window
   };
 
   // A page past the end (an old link, or items removed since) shows the

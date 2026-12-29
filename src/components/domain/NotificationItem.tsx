@@ -47,7 +47,11 @@ export function NotificationItem({ notification, isRead, onClick }: Notification
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-medium text-primary">{notification.title}</p>
-          {!isRead && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary" />}
+          {!isRead && (
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary">
+              <span className="sr-only">Unread</span>
+            </span>
+          )}
         </div>
         <p className="mt-0.5 line-clamp-2 text-sm text-slate-500">{notification.message}</p>
         <p className="mt-1 text-xs text-slate-400">{formatRelativeTime(notification.createdAt)}</p>

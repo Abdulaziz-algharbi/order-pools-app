@@ -1,5 +1,5 @@
 import { request } from "@/lib/http";
-import { panelScope, type Envelope, create, getAll } from "./shared";
+import { type Envelope, create, getAll } from "./shared";
 import type { Delivery, DeliveryStatus } from "@/types/domain";
 
 export interface DeliveryFilter {
@@ -8,10 +8,7 @@ export interface DeliveryFilter {
 }
 
 export async function listDeliveries(filter?: DeliveryFilter): Promise<Delivery[]> {
-  return getAll<Delivery>("/deliveries", {
-    ...panelScope(),
-    ...(filter?.poolId ? { pool_ref: filter.poolId } : {}),
-  });
+  return getAll<Delivery>("/deliveries", filter?.poolId ? { pool_ref: filter.poolId } : undefined);
 }
 
 // ADMIN only. A pool must have already reached its target (TARGET_REACHED)

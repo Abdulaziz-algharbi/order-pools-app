@@ -5,6 +5,7 @@ import { ACCEPTED_IMAGE_TYPES, imageFileError } from "@/lib/cloudinary";
 import { apiErrorMessage } from "@/lib/http";
 import { Avatar } from "@/components/domain/Avatar";
 import { Button } from "@/components/ui/Button";
+import { ErrorText } from "@/components/ui/ErrorText";
 
 /**
  * The signed-in user's profile photo, with buttons to upload, change or
@@ -92,7 +93,7 @@ export function ProfilePhoto() {
           )}
         </div>
         <p className="text-xs text-slate-500">JPG, PNG or WebP, up to 5 MB.</p>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        <ErrorText>{error}</ErrorText>
       </div>
     </div>
   );
