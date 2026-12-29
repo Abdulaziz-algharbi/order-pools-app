@@ -30,7 +30,7 @@ export function MyJoinsPage() {
 
   const participantsQuery = useQuery(queries.myParticipants());
   const participants = participantsQuery.data;
-  const poolsQuery = useQuery(queries.pools());
+  const poolsQuery = useQuery(queries.pools({ joined: true }));
   const pools = poolsQuery.data;
   const paymentsQuery = useQuery(queries.myPayments());
   const payments = paymentsQuery.data;

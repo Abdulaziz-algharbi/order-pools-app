@@ -103,7 +103,7 @@ describe("a notification about something newer than what's cached", () => {
   async function cachedWithoutIt() {
     const client = createQueryClient();
     client.setQueryData(queries.myParticipants().queryKey, [makeParticipant({ _id: "a", pool_ref: "pool-1" })]);
-    client.setQueryData(queries.pools().queryKey, await mockedApi.listPools());
+    client.setQueryData(queries.pools({ joined: true }).queryKey, await mockedApi.listPools());
     client.setQueryData(queries.myPayments().queryKey, []);
     return client;
   }

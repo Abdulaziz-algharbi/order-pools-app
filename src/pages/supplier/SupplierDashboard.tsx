@@ -17,15 +17,13 @@ import { formatDate, poolProgress } from "@/lib/utils";
 export function SupplierDashboard() {
   const { user } = useAuth();
 
-  const offersQuery = useQuery(queries.offers());
-  const poolsQuery = useQuery(queries.pools());
-  const offers = offersQuery.data;
-  const pools = poolsQuery.data;
+  const offersQuery = useQuery(queries.offers({ status: ["PENDING", "NEGOTIATION"] }));
+  const poolsQuery = useQuery(queries.pools({ status: "OPEN" }));
+  const pendingOffers = offersQuery.data ?? [];
+  const openPools = poolsQuery.data ?? [];
   const { isLoading, error, retry } = loadState(offersQuery, poolsQuery);
   const { unreadCount } = useNotifications();
 
-  const pendingOffers = (offers ?? []).filter((o) => o.status === "PENDING" || o.status === "NEGOTIATION");
-  const openPools = (pools ?? []).filter((p) => p.status === "OPEN");
   const readyToFulfill = openPools.filter(
     (p) => poolProgress(p.targetQuantity - p.currentQuantity, p.targetQuantity) >= 80,
   );
@@ -46,13 +44,13 @@ export function SupplierDashboard() {
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Active pools</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{pools ? openPools.length : "—"}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{poolsQuery.data ? openPools.length : "—"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">Offers awaiting decision</p>
-            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{offers ? pendingOffers.length : "—"}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold text-primary">{offersQuery.data ? pendingOffers.length : "—"}</p>
           </CardContent>
         </Card>
         <Card>

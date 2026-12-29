@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createAddress, deleteAddress, updateAddress } from "@/services/api";
+import { createAddress, deleteAddress, updateAddress, type CreateAddressInput } from "@/services/api";
 import { loadState } from "@/hooks/loadState";
 import { ErrorText } from "@/components/ui/ErrorText";
 import { queries } from "@/services/queries";
@@ -15,7 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Spinner";
 import { MapPinIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { apiErrorMessage } from "@/lib/http";
+import { addressInput } from "@/lib/account-forms";
 import type { Address } from "@/types/domain";
 
 function toFields(a: Address): AddressFieldsValue {
@@ -33,8 +33,10 @@ export function AddressBookPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Address | null>(null);
   const [fields, setFields] = useState<AddressFieldsValue>(emptyAddressFields);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const save = useAction(
+    (input: CreateAddressInput) => (editTarget ? updateAddress(editTarget._id, { ...input, street: input.street ?? null }) : createAddress(input)),
+    { failed: "Could not save address.", onDone: () => setFormOpen(false) },
+  );
   const [deleteTarget, setDeleteTarget] = useState<Address | null>(null);
   const remove = useAction(deleteAddress, {
     // e.g. the only address, or one a joined pool delivers to.
@@ -45,14 +47,14 @@ export function AddressBookPage() {
   const openCreate = () => {
     setEditTarget(null);
     setFields(emptyAddressFields);
-    setFormError(null);
+    save.reset();
     setFormOpen(true);
   };
 
   const openEdit = (a: Address) => {
     setEditTarget(a);
     setFields(toFields(a));
-    setFormError(null);
+    save.reset();
     setFormOpen(true);
   };
 
@@ -61,33 +63,10 @@ export function AddressBookPage() {
     remove.reset();
   };
 
-  const handleSave = async () => {
-    if (!fields.location.trim() || !fields.region.trim() || !fields.city.trim()) {
-      setFormError("Map link, region, and city are required.");
-      return;
-    }
-    setSaving(true);
-    setFormError(null);
-    const input = {
-      location: fields.location.trim(),
-      region: fields.region.trim(),
-      city: fields.city.trim(),
-      street: fields.street.trim() || undefined,
-    };
-    try {
-      if (editTarget) {
-        await updateAddress(editTarget._id, input);
-      } else {
-        await createAddress(input);
-      }
-      // Before closing, so editing again starts from what was saved.
-      await addressesQuery.refetch();
-      setFormOpen(false);
-    } catch (e) {
-      setFormError(apiErrorMessage(e, "Could not save address."));
-    } finally {
-      setSaving(false);
-    }
+  const handleSave = () => {
+    const input = addressInput(fields);
+    if (input) save.run(input);
+    else save.refuse("Map link, region, and city are required.");
   };
 
   return (
@@ -150,21 +129,21 @@ export function AddressBookPage() {
 
       <Modal
         open={formOpen}
-        onClose={() => !saving && setFormOpen(false)}
+        onClose={() => !save.isBusy && setFormOpen(false)}
         title={editTarget ? "Edit address" : "Add address"}
         footer={
           <>
-            <Button variant="outline" onClick={() => setFormOpen(false)} disabled={saving}>
+            <Button variant="outline" onClick={() => setFormOpen(false)} disabled={save.isBusy}>
               Cancel
             </Button>
-            <Button onClick={handleSave} isLoading={saving}>
+            <Button onClick={handleSave} isLoading={save.isBusy}>
               Save
             </Button>
           </>
         }
       >
         <AddressFields value={fields} onChange={setFields} />
-        <ErrorText className="mt-2">{formError}</ErrorText>
+        <ErrorText className="mt-2">{save.error}</ErrorText>
       </Modal>
 
       <ConfirmDialog

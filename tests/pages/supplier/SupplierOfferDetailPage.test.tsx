@@ -178,13 +178,24 @@ describe("SupplierOfferDetailPage — whole-offer price", () => {
 
   it("refuses a fractional quantity in the edit", async () => {
     const dialog = await openEdit();
-    const quantity = within(dialog).getByLabelText(/Whole quantity/);
+    const quantity = within(dialog).getByLabelText(/Quantity/);
 
     await user().clear(quantity);
     await user().type(quantity, "12.5");
     await user().click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(within(dialog).getByText("Whole quantity: Enter a whole number greater than 0.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
     expect(mockedUpdate).not.toHaveBeenCalled();
+  });
+
+  // The backend refuses an empty text; null is "no brand".
+  it("removes the brand when it's emptied", async () => {
+    mockedGetOffer.mockResolvedValue(makeOffer({ brand: "Khalas" }));
+    const dialog = await openEdit();
+
+    await user().clear(within(dialog).getByLabelText("Brand"));
+    await user().click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(mockedUpdate).toHaveBeenCalledWith("offer-1", expect.objectContaining({ brand: null }));
   });
 });

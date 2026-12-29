@@ -4,14 +4,20 @@ import type { Pool, PoolStatus } from "@/types/domain";
 
 export interface PoolFilter {
   status?: PoolStatus | PoolStatus[];
+  /** Only the pools the caller joined, whatever became of the join. */
+  joined?: boolean;
 }
 
 // Newest first; the backend filters within what the caller may see.
 export async function listPools(filter?: PoolFilter): Promise<Pool[]> {
-  return getAll<Pool>("/pools", { ...panelScope(), ...statusQuery(filter?.status) });
+  return getAll<Pool>("/pools", {
+    ...panelScope(),
+    ...statusQuery(filter?.status),
+    ...(filter?.joined ? { joined: true } : {}),
+  });
 }
 
-export interface PoolPageFilter extends PoolFilter {
+export interface PoolPageFilter extends Omit<PoolFilter, "joined"> {
   /** Part of the product or supplier name, in any case. */
   search?: string;
 }

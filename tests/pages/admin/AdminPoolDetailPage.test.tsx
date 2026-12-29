@@ -6,14 +6,13 @@ import { AdminPoolDetailPage } from "@/pages/admin/AdminPoolDetailPage";
 import * as api from "@/services/api";
 import { ApiError } from "@/lib/http";
 import type { Pool } from "@/types/domain";
-import { makePool } from "../../fixtures/pools";
+import { makeParticipant, makePool } from "../../fixtures/pools";
 
 vi.mock("@/services/api", () => ({
   cancelPool: vi.fn(),
   createDelivery: vi.fn(),
   expirePool: vi.fn(),
   getPool: vi.fn(),
-  getUserById: vi.fn(),
   listDeliveries: vi.fn(),
   listPoolParticipants: vi.fn(),
   updateDeliveryStatus: vi.fn(),
@@ -121,4 +120,16 @@ describe("AdminPoolDetailPage — cancelling a pool", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(mockedApi.cancelPool).not.toHaveBeenCalled();
   });
+});
+
+it("names who joined, and asks only for this pool's delivery", async () => {
+  mockedApi.listPoolParticipants.mockResolvedValue([
+    makeParticipant({ _id: "a", companyName: "Said Trading" }),
+    makeParticipant({ _id: "b", companyName: null }),
+  ]);
+  renderPool(makePool({ _id: "pool-1" }));
+
+  expect(await screen.findByText("Said Trading")).toBeInTheDocument();
+  expect(screen.getByText("Unknown retailer")).toBeInTheDocument();
+  expect(mockedApi.listDeliveries).toHaveBeenCalledWith({ poolId: "pool-1" });
 });

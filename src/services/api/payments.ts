@@ -1,15 +1,22 @@
 import { request } from "@/lib/http";
-import { type Envelope, getAll } from "./shared";
+import { type Envelope, type Paged, getAll, getPage } from "./shared";
 import type { Payment } from "@/types/domain";
 
-// Role-scoped server-side: a non-admin only ever sees their own payments;
-// ADMIN sees every payment platform-wide (AdminPaymentsPage uses the same
-// call under the listPayments alias below for that reason).
+// The caller's own, or everyone's for an ADMIN: what each of these answers
+// is limited by the backend.
 export async function listMyPayments(): Promise<Payment[]> {
   return getAll<Payment>("/payments");
 }
 
-export const listPayments = listMyPayments;
+export async function listPaymentsPage(page: number, limit: number): Promise<Paged<Payment>> {
+  return getPage<Payment>("/payments", undefined, page, limit);
+}
+
+// The ones an admin should look into: a refund that was refused, or a
+// payment waiting too long for the provider. Few, so never in pages.
+export async function listPaymentsNeedingAttention(): Promise<Payment[]> {
+  return getAll<Payment>("/payments", { attention: true });
+}
 
 // Re-checks a payment's Thawani session and settles it if paid — this is
 // what the checkout success/cancel landing page calls to reconcile.

@@ -1,9 +1,22 @@
 import { request } from "@/lib/http";
-import { type Envelope, create, getAll } from "./shared";
-import type { SupplierRemoveRequest, SupplierRequest } from "@/types/domain";
+import { type Envelope, type Paged, create, getAll, getPage, statusQuery } from "./shared";
+import type { ReviewRequestStatus, SupplierRemoveRequest, SupplierRequest } from "@/types/domain";
 
-export async function listSupplierRequests(): Promise<SupplierRequest[]> {
-  return getAll<SupplierRequest>("/supplier-requests");
+export interface ReviewFilter {
+  status?: ReviewRequestStatus;
+}
+
+// The caller's own, or everyone's for an ADMIN; the same for removal requests.
+export async function listSupplierRequests(filter?: ReviewFilter): Promise<SupplierRequest[]> {
+  return getAll<SupplierRequest>("/supplier-requests", statusQuery(filter?.status));
+}
+
+export async function listSupplierRequestsPage(
+  filter: ReviewFilter,
+  page: number,
+  limit: number,
+): Promise<Paged<SupplierRequest>> {
+  return getPage<SupplierRequest>("/supplier-requests", statusQuery(filter.status), page, limit);
 }
 
 export interface CreateSupplierRequestInput {
@@ -32,8 +45,8 @@ export async function decideSupplierRequest(
 
 // No create — a request only ever exists as a side effect of DELETE
 // /auth/remove for a caller holding SUPPLIER (see AuthController.remove).
-export async function listSupplierRemoveRequests(): Promise<SupplierRemoveRequest[]> {
-  return getAll<SupplierRemoveRequest>("/supplier-remove-requests");
+export async function listSupplierRemoveRequests(filter?: ReviewFilter): Promise<SupplierRemoveRequest[]> {
+  return getAll<SupplierRemoveRequest>("/supplier-remove-requests", statusQuery(filter?.status));
 }
 
 // Approving deletes the requester's User + Auth records outright.

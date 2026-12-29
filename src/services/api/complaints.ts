@@ -1,16 +1,22 @@
 import { request } from "@/lib/http";
-import { type Envelope, create, getAll } from "./shared";
+import { type Envelope, type Paged, create, getAll, getPage, statusQuery } from "./shared";
 import type { Complaint, ComplaintPriority, ComplaintStatus } from "@/types/domain";
 
 export interface ComplaintFilter {
   status?: ComplaintStatus | ComplaintStatus[];
 }
 
+// The caller's own, or everyone's for an ADMIN.
 export async function listComplaints(filter?: ComplaintFilter): Promise<Complaint[]> {
-  const all = await getAll<Complaint>("/complaints");
-  if (!filter?.status) return all;
-  const statuses = Array.isArray(filter.status) ? filter.status : [filter.status];
-  return all.filter((c) => statuses.includes(c.status));
+  return getAll<Complaint>("/complaints", statusQuery(filter?.status));
+}
+
+export async function listComplaintsPage(
+  filter: ComplaintFilter,
+  page: number,
+  limit: number,
+): Promise<Paged<Complaint>> {
+  return getPage<Complaint>("/complaints", statusQuery(filter.status), page, limit);
 }
 
 export interface CreateComplaintInput {

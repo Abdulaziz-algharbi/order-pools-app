@@ -94,6 +94,8 @@ export type ProductOfferStatus =
 export interface ProductOffer {
   _id: string;
   user_ref: string;
+  /** The supplier's. Only in lists; null when that account is gone. */
+  companyName?: string | null;
   name: string;
   description: string;
   brand?: string | null;
@@ -169,6 +171,8 @@ export type PoolParticipantStatus =
 export interface PoolParticipant {
   _id: string;
   user_ref: string;
+  /** The retailer's. Only in lists; null when that account is gone. */
+  companyName?: string | null;
   pool_ref: string;
   payment_ref: string;
   address_ref: string;
@@ -192,6 +196,10 @@ export interface Payment {
   pool_ref: string;
   poolParticipant_ref: string;
   user_ref: string;
+  /** The retailer's. Only in lists; null when that account is gone. */
+  companyName?: string | null;
+  /** Only in lists; null when that pool is gone. */
+  productName?: string | null;
   amount: number;
   currency: "OMR";
   /** Null until Thawani has issued the checkout. */
@@ -226,6 +234,8 @@ export type SupplierPayoutStatus =
 export interface SupplierPayout {
   _id: string;
   pool_ref: string;
+  /** Only in lists; null when that pool is gone. */
+  productName?: string | null;
   amount: number;
   status: SupplierPayoutStatus;
   transactionReference?: string | null;
@@ -240,6 +250,8 @@ export type ReviewRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export interface SupplierRequest {
   _id: string;
   user_ref: string;
+  /** The requester's. Only in lists; null when that account is gone. */
+  companyName?: string | null;
   description: string;
   /** Both are copied onto the user's profile on approval. */
   commercialRegistration: string;
@@ -254,6 +266,8 @@ export interface SupplierRequest {
 export interface SupplierRemoveRequest {
   _id: string;
   user_ref: string;
+  /** The requester's. Only in lists; null when that account is gone. */
+  companyName?: string | null;
   reason: string;
   status: ReviewRequestStatus;
   adminComment?: string | null;
@@ -280,6 +294,8 @@ export type ComplaintStatus = "OPEN" | "UNDER REVIEW" | "RESOLVED";
 export interface Complaint {
   _id: string;
   creator_ref: string;
+  /** Of whoever filed it. Only in lists; null when that account is gone. */
+  companyName?: string | null;
   pool_ref: string;
   title: string;
   description: string;

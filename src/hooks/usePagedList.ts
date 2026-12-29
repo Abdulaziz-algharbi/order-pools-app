@@ -17,6 +17,8 @@ function pageFromParams(params: URLSearchParams): number {
  */
 export function usePagedList<T, Key extends QueryKey>(
   pageQuery: (page: number) => UseQueryOptions<Paged<T>, Error, Paged<T>, Key>,
+  /** Where the list starts, when it isn't the top of the page. */
+  { sectionId }: { sectionId?: string } = {},
 ) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = pageFromParams(searchParams);
@@ -38,7 +40,8 @@ export function usePagedList<T, Key extends QueryKey>(
 
   const goToPage = (next: number) => {
     setPage(next);
-    window.scrollTo?.({ top: 0 });
+    if (sectionId) document.getElementById(sectionId)?.scrollIntoView?.();
+    else window.scrollTo?.({ top: 0 });
   };
 
   // A page past the end (an old link, or items removed since) shows the
@@ -49,6 +52,7 @@ export function usePagedList<T, Key extends QueryKey>(
 
   return {
     items: data?.items ?? [],
+    total: data?.total ?? 0,
     pageCount: data?.pageCount ?? 1,
     page,
     goToPage,

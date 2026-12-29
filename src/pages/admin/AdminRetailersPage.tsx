@@ -1,16 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
-import { loadState } from "@/hooks/loadState";
+import { usePagedList } from "@/hooks/usePagedList";
 import { queries } from "@/services/queries";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
+import { Pagination } from "@/components/ui/Pagination";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { formatDate } from "@/lib/utils";
 import type { AppUser } from "@/types/domain";
 
+const PAGE_SIZE = 20;
+
 export function AdminRetailersPage() {
-  const retailersQuery = useQuery(queries.retailers());
-  const retailers = retailersQuery.data;
-  const { isLoading, error, retry } = loadState(retailersQuery);
+  const { items: retailers, page, pageCount, goToPage, isLoading, error, retry } = usePagedList((n) =>
+    queries.usersPage("RETAILER", n, PAGE_SIZE),
+  );
 
   const columns: Column<AppUser>[] = [
     {
@@ -34,14 +36,17 @@ export function AdminRetailersPage() {
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : (
+        <>
         <DataTable
           columns={columns}
-          data={retailers ?? []}
+          data={retailers}
           rowKey={(r) => r._id}
           isLoading={isLoading}
           emptyTitle="No retailers yet"
           renderMobileTitle={(r) => r.companyName}
         />
+        <Pagination page={page} pageCount={pageCount} onPageChange={goToPage} />
+        </>
       )}
     </div>
   );

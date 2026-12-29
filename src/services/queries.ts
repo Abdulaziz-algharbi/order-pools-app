@@ -10,28 +10,35 @@ import { queryOptions } from "@tanstack/react-query";
 import { activePanel } from "@/lib/panel";
 import {
   type ComplaintFilter,
+  type DeliveryFilter,
   type OfferFilter,
+  type PayoutFilter,
   type PoolFilter,
   type PoolPageFilter,
+  type ReviewFilter,
   getOffer,
   getPool,
   listComplaints,
+  listComplaintsPage,
   listDeliveries,
   listMyAddresses,
   listMyParticipants,
   listMyPayments,
   listOffers,
   listOffersPage,
-  listPayments,
+  listPaymentsNeedingAttention,
+  listPaymentsPage,
   listPayouts,
+  listPayoutsPage,
   listPoolParticipants,
   listPools,
   listPoolsPage,
-  listRetailers,
   listSupplierRemoveRequests,
   listSupplierRequests,
-  listSuppliers,
+  listSupplierRequestsPage,
+  listUsersPage,
 } from "@/services/api";
+import type { UserRole } from "@/types/domain";
 
 export const queries = {
   pools: (filter?: PoolFilter) =>
@@ -45,10 +52,20 @@ export const queries = {
   poolParticipants: (poolId: string) =>
     queryOptions({ queryKey: ["participants", "pool", poolId], queryFn: () => listPoolParticipants(poolId) }),
   myParticipants: () => queryOptions({ queryKey: ["participants", "mine"], queryFn: () => listMyParticipants() }),
-  payments: () => queryOptions({ queryKey: ["payments", "all"], queryFn: () => listPayments() }),
+  paymentsPage: (page: number, limit: number) =>
+    queryOptions({ queryKey: ["payments", "page", page, limit], queryFn: () => listPaymentsPage(page, limit) }),
+  paymentsNeedingAttention: () =>
+    queryOptions({ queryKey: ["payments", "attention"], queryFn: () => listPaymentsNeedingAttention() }),
   myPayments: () => queryOptions({ queryKey: ["payments", "mine"], queryFn: () => listMyPayments() }),
-  payouts: () => queryOptions({ queryKey: ["payouts"], queryFn: () => listPayouts() }),
-  deliveries: () => queryOptions({ queryKey: ["deliveries", activePanel()], queryFn: () => listDeliveries() }),
+  payouts: (filter?: PayoutFilter) =>
+    queryOptions({ queryKey: ["payouts", "all", filter], queryFn: () => listPayouts(filter) }),
+  payoutsPage: (filter: PayoutFilter, page: number, limit: number) =>
+    queryOptions({
+      queryKey: ["payouts", "page", filter, page, limit],
+      queryFn: () => listPayoutsPage(filter, page, limit),
+    }),
+  deliveries: (filter?: DeliveryFilter) =>
+    queryOptions({ queryKey: ["deliveries", activePanel(), filter], queryFn: () => listDeliveries(filter) }),
   offers: (filter?: OfferFilter) =>
     queryOptions({ queryKey: ["offers", "all", filter], queryFn: () => listOffers(filter) }),
   offersPage: (filter: OfferFilter, page: number, limit: number) =>
@@ -58,12 +75,25 @@ export const queries = {
     }),
   offer: (id: string) => queryOptions({ queryKey: ["offers", "one", id], queryFn: () => getOffer(id) }),
   complaints: (filter?: ComplaintFilter) =>
-    queryOptions({ queryKey: ["complaints", filter], queryFn: () => listComplaints(filter) }),
+    queryOptions({ queryKey: ["complaints", "all", filter], queryFn: () => listComplaints(filter) }),
+  complaintsPage: (filter: ComplaintFilter, page: number, limit: number) =>
+    queryOptions({
+      queryKey: ["complaints", "page", filter, page, limit],
+      queryFn: () => listComplaintsPage(filter, page, limit),
+    }),
   addresses: () => queryOptions({ queryKey: ["addresses"], queryFn: () => listMyAddresses() }),
-  suppliers: () => queryOptions({ queryKey: ["users", "suppliers"], queryFn: () => listSuppliers() }),
-  retailers: () => queryOptions({ queryKey: ["users", "retailers"], queryFn: () => listRetailers() }),
-  supplierRequests: () =>
-    queryOptions({ queryKey: ["supplier-requests"], queryFn: () => listSupplierRequests() }),
-  supplierRemoveRequests: () =>
-    queryOptions({ queryKey: ["supplier-remove-requests"], queryFn: () => listSupplierRemoveRequests() }),
+  usersPage: (role: UserRole, page: number, limit: number) =>
+    queryOptions({ queryKey: ["users", role, page, limit], queryFn: () => listUsersPage(role, page, limit) }),
+  supplierRequests: (filter?: ReviewFilter) =>
+    queryOptions({ queryKey: ["supplier-requests", "all", filter], queryFn: () => listSupplierRequests(filter) }),
+  supplierRequestsPage: (filter: ReviewFilter, page: number, limit: number) =>
+    queryOptions({
+      queryKey: ["supplier-requests", "page", filter, page, limit],
+      queryFn: () => listSupplierRequestsPage(filter, page, limit),
+    }),
+  supplierRemoveRequests: (filter?: ReviewFilter) =>
+    queryOptions({
+      queryKey: ["supplier-remove-requests", filter],
+      queryFn: () => listSupplierRemoveRequests(filter),
+    }),
 };

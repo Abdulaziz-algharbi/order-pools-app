@@ -30,7 +30,7 @@ function stageIndex(status: Pool["status"]): number {
 export function TrackDeliveryPage() {
   const participantsQuery = useQuery(queries.myParticipants());
   const participants = participantsQuery.data;
-  const poolsQuery = useQuery(queries.pools());
+  const poolsQuery = useQuery(queries.pools({ joined: true }));
   const pools = poolsQuery.data;
   const deliveriesQuery = useQuery(queries.deliveries());
   const deliveries = deliveriesQuery.data;
@@ -141,7 +141,7 @@ export function TrackDeliveryPage() {
                   {delivery && (
                     <div className="rounded-lg bg-slate-50 p-4 text-sm">
                       <p className="text-slate-600">
-                        Delivery status: <span className="font-medium text-primary">{delivery.deliveryStatus}</span>
+                        Delivery status: <StatusBadge status={delivery.deliveryStatus} domain="delivery" />
                       </p>
                       {delivery.deliveryStatus === "DELIVERED" &&
                         delivery.deliveredAt && (

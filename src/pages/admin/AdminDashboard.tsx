@@ -9,44 +9,42 @@ import { LinkButton } from "@/components/ui/LinkButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Spinner";
 
+const RECENT_OFFERS = 5;
+
 export function AdminDashboard() {
   const { user } = useAuth();
 
-  const offersQuery = useQuery(queries.offers({ status: ["PENDING", "NEGOTIATION"] }));
-  const complaintsQuery = useQuery(queries.complaints({ status: ["OPEN", "UNDER REVIEW"] }));
-  const metPoolsQuery = useQuery(queries.pools({ status: "TARGET_REACHED" }));
-  const requestsQuery = useQuery(queries.supplierRequests());
-  const offers = offersQuery.data;
-  const complaints = complaintsQuery.data;
-  const metPools = metPoolsQuery.data;
-  const requests = requestsQuery.data;
+  // One small page of each: what's shown is how many there are.
+  const offersQuery = useQuery(queries.offersPage({ status: ["PENDING", "NEGOTIATION"] }, 1, RECENT_OFFERS));
+  const complaintsQuery = useQuery(queries.complaintsPage({ status: ["OPEN", "UNDER REVIEW"] }, 1, 1));
+  const metPoolsQuery = useQuery(queries.poolsPage({ status: "TARGET_REACHED" }, 1, 1));
+  const requestsQuery = useQuery(queries.supplierRequestsPage({ status: "PENDING" }, 1, 1));
+  const offers = offersQuery.data?.items;
   // All or nothing: a count that couldn't be loaded must not look like 0.
   const { isLoading, error, retry } = loadState(offersQuery, complaintsQuery, metPoolsQuery, requestsQuery);
-
-  const pendingRequests = (requests ?? []).filter((r) => r.status === "PENDING");
 
   const attentionItems = [
     {
       label: "Supplier offers to review",
-      count: offers?.length ?? 0,
+      count: offersQuery.data?.total ?? 0,
       to: "/admin/offers",
       cta: "Review offers",
     },
     {
       label: "Pools met — ready to start delivery",
-      count: metPools?.length ?? 0,
+      count: metPoolsQuery.data?.total ?? 0,
       to: "/admin/met-pools",
       cta: "Start delivery",
     },
     {
       label: "Open complaints",
-      count: complaints?.length ?? 0,
+      count: complaintsQuery.data?.total ?? 0,
       to: "/admin/complaints",
       cta: "View complaints",
     },
     {
       label: "Supplier requests pending",
-      count: pendingRequests.length,
+      count: requestsQuery.data?.total ?? 0,
       to: "/admin/suppliers",
       cta: "Review requests",
     },
@@ -94,7 +92,7 @@ export function AdminDashboard() {
             <p className="p-5 text-sm text-slate-500">No offers currently awaiting review.</p>
           ) : (
             <div className="divide-y divide-slate-100">
-              {offers.slice(0, 5).map((o) => (
+              {offers.map((o) => (
                 <div key={o._id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-primary">{o.name}</p>

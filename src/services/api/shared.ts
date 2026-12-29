@@ -52,8 +52,8 @@ export async function getPage<T>(path: string, query: Query, page: number, limit
   };
 }
 
-// The whole list, page by page, for a screen that needs all of it (to
-// count, or to look items up by id). A list a user scrolls through should
+// The whole list, page by page, for a screen that shows all of it
+// (never to count, filter or look up a name: the backend does that). A list a user scrolls through should
 // use getPage instead. An item added meanwhile pushes the rest one place
 // down, so the same one can come back on two pages: kept once.
 export async function getAll<T extends { _id: string }>(path: string, query?: Query): Promise<T[]> {

@@ -142,3 +142,8 @@ describe("MyJoinsPage — opened from a notification", () => {
     expect(screen.getByRole("status")).toHaveTextContent("That pool isn't in your joins any more.");
   });
 });
+
+it("asks only for the pools I joined", async () => {
+  renderPage();
+  await waitFor(() => expect(mockedApi.listPools).toHaveBeenCalledWith({ joined: true }));
+});

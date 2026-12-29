@@ -20,6 +20,7 @@ import * as api from "@/services/api";
 import type { Complaint, Delivery, ProductOffer } from "@/types/domain";
 import { authValue, makeUser } from "../fixtures/auth";
 import { makeParticipant, makePayment, makePool } from "../fixtures/pools";
+import { pageOf } from "../fixtures/paged";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/context/NotificationsContext", () => ({ useNotifications: () => ({ unreadCount: 0, notifications: [] }) }));
@@ -53,7 +54,6 @@ beforeEach(() => {
   for (const list of [
     mockedApi.listPools,
     mockedApi.listOffers,
-    mockedApi.listComplaints,
     mockedApi.listSupplierRequests,
     mockedApi.listDeliveries,
     mockedApi.listMyPayments,
@@ -63,6 +63,15 @@ beforeEach(() => {
     mockedApi.listMyAddresses,
   ]) {
     list.mockResolvedValue([]);
+  }
+  for (const page of [
+    mockedApi.listOffersPage,
+    mockedApi.listPoolsPage,
+    mockedApi.listComplaintsPage,
+    mockedApi.listSupplierRequestsPage,
+    mockedApi.listPayoutsPage,
+  ]) {
+    page.mockResolvedValue(pageOf([]));
   }
 });
 
@@ -135,7 +144,6 @@ describe("an action that fails", () => {
     mockedApi.listComplaints.mockResolvedValue([
       { _id: "c1", title: "Broken", description: "x", creator_ref: "u1", status: "OPEN", priority: "LOW", createdAt: "2026-09-01T00:00:00.000Z" } as unknown as Complaint,
     ]);
-    mockedApi.getUserById.mockResolvedValue(makeUser());
     mockedApi.respondToComplaint.mockRejectedValue(refused);
     open(<AdminComplaintsPage />);
 
@@ -174,7 +182,7 @@ describe("a page that can't be loaded", () => {
   const down = new ApiError("Couldn't reach the server.", 0);
 
   it("the admin dashboard says so, instead of 0 offers to review", async () => {
-    mockedApi.listOffers.mockRejectedValue(down);
+    mockedApi.listOffersPage.mockRejectedValue(down);
     open(<AdminDashboard />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach the server.");
@@ -205,7 +213,7 @@ describe("a page that can't be loaded", () => {
 
     await click("Try again");
 
-    expect(await screen.findByText("No payouts yet")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing to pay")).toBeInTheDocument();
   });
 
   it("joining: says the addresses failed, not that there are none", async () => {

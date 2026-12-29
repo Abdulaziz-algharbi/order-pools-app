@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createAddress, joinPool } from "@/services/api";
 import { loadState } from "@/hooks/loadState";
 import { ErrorText } from "@/components/ui/ErrorText";
+import { addressInput } from "@/lib/account-forms";
 import { queries } from "@/services/queries";
 import { AddressFields, emptyAddressFields } from "@/components/domain/AddressFields";
 import { PoolOverview } from "@/components/domain/PoolOverview";
@@ -78,17 +79,13 @@ export function PoolDetailPage() {
     try {
       let addressId = selectedAddressId;
       if (!addressId) {
-        if (!newAddress.location.trim() || !newAddress.region.trim() || !newAddress.city.trim()) {
+        const input = addressInput(newAddress);
+        if (!input) {
           setFormError("Add a delivery address to continue.");
           setSubmitting(false);
           return;
         }
-        const created = await createAddress({
-          location: newAddress.location.trim(),
-          region: newAddress.region.trim(),
-          city: newAddress.city.trim(),
-          street: newAddress.street.trim() || undefined,
-        });
+        const created = await createAddress(input);
         addressId = created._id;
         // Saved now: trying again must not add it a second time.
         queryClient.setQueryData(queries.addresses().queryKey, (saved = []) => [created, ...saved]);

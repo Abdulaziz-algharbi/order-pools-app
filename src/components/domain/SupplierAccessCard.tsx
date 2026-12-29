@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { createSupplierRequest } from "@/services/api";
 import { ErrorText } from "@/components/ui/ErrorText";
+import { useAction } from "@/hooks/useAction";
 import { queries } from "@/services/queries";
 import { EmailVerificationRequired } from "@/components/domain/EmailVerification";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { FieldWrapper, Input, Textarea } from "@/components/ui/Field";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { apiErrorMessage } from "@/lib/http";
 
 interface RequestForm {
   description: string;
@@ -30,7 +30,7 @@ export function SupplierAccessCard() {
   const navigate = useNavigate();
   // Role-scoped server-side to just this caller's own requests (see
   // supplier.requests.controller.ts) — no filtering needed here.
-  const { data: requests, refetch: refetchRequests } = useQuery(queries.supplierRequests());
+  const { data: requests } = useQuery(queries.supplierRequests());
 
   const [requestOpen, setRequestOpen] = useState(false);
   const [form, setForm] = useState<RequestForm>({
@@ -38,10 +38,29 @@ export function SupplierAccessCard() {
     commercialRegistration: "",
     vatNumber: "",
   });
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [openingPanel, setOpeningPanel] = useState(false);
-  const [panelError, setPanelError] = useState<string | null>(null);
+  const submit = useAction(createSupplierRequest, {
+    failed: "Could not submit request.",
+    onDone: () => setRequestOpen(false),
+  });
+  // Reached only while this session still predates the approval (this
+  // card is hidden once `user` holds SUPPLIER). Re-reading /auth/me picks
+  // up the new role here; the backend already applies it.
+  // Goes there at once: this card disappears with the new role.
+  const openPanel = useAction(
+    async () => {
+      const me = await refreshUser();
+      if (me.roles.includes("SUPPLIER")) navigate("/supplier");
+      return me;
+    },
+    {
+      failed: "Could not load supplier access.",
+      onDone: (me) => {
+        if (!me.roles.includes("SUPPLIER")) {
+          openPanel.refuse("Supplier access isn't active on your account yet. Please try again shortly.");
+        }
+      },
+    },
+  );
 
   if (!user) return null;
 
@@ -58,57 +77,23 @@ export function SupplierAccessCard() {
       commercialRegistration: latestRequest?.commercialRegistration ?? user.commercialRegistration ?? "",
       vatNumber: latestRequest?.vatNumber ?? user.vatNumber ?? "",
     });
-    setFormError(null);
+    submit.reset();
     setRequestOpen(true);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     const description = form.description.trim();
     const commercialRegistration = form.commercialRegistration.trim();
     const vatNumber = form.vatNumber.trim();
     if (!description) {
-      setFormError("Please describe your business.");
+      submit.refuse("Please describe your business.");
       return;
     }
     if (!commercialRegistration) {
-      setFormError("Please enter your commercial registration number.");
+      submit.refuse("Please enter your commercial registration number.");
       return;
     }
-    setSubmitting(true);
-    setFormError(null);
-    try {
-      await createSupplierRequest({
-        description,
-        commercialRegistration,
-        ...(vatNumber && { vatNumber }),
-      });
-      setRequestOpen(false);
-      refetchRequests();
-    } catch (e) {
-      setFormError(apiErrorMessage(e, "Could not submit request."));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Reached only while this session still predates the approval (this
-  // card is hidden once `user` holds SUPPLIER). Re-reading /auth/me picks
-  // up the new role here; the backend already applies it.
-  const handleOpenSupplierPanel = async () => {
-    setOpeningPanel(true);
-    setPanelError(null);
-    try {
-      const me = await refreshUser();
-      if (me.roles.includes("SUPPLIER")) {
-        navigate("/supplier");
-      } else {
-        setPanelError("Supplier access isn't active on your account yet. Please try again shortly.");
-      }
-    } catch (e) {
-      setPanelError(apiErrorMessage(e, "Could not load supplier access."));
-    } finally {
-      setOpeningPanel(false);
-    }
+    submit.run({ description, commercialRegistration, ...(vatNumber && { vatNumber }) });
   };
 
   return (
@@ -140,8 +125,8 @@ export function SupplierAccessCard() {
           {latestRequest?.status === "APPROVED" && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
               <p className="text-slate-600">Your request was approved — you can now sell as a supplier.</p>
-              {panelError && <p className="mt-2 text-red-600">{panelError}</p>}
-              <Button size="sm" className="mt-2" onClick={handleOpenSupplierPanel} isLoading={openingPanel}>
+              <ErrorText className="mt-2">{openPanel.error}</ErrorText>
+              <Button size="sm" className="mt-2" onClick={() => openPanel.run()} isLoading={openPanel.isBusy}>
                 Open supplier panel
               </Button>
             </div>
@@ -170,15 +155,15 @@ export function SupplierAccessCard() {
 
       <Modal
         open={requestOpen}
-        onClose={() => !submitting && setRequestOpen(false)}
+        onClose={() => !submit.isBusy && setRequestOpen(false)}
         title="Request supplier access"
         description="Tell an admin about your business — they'll review this request."
         footer={
           <>
-            <Button variant="outline" onClick={() => setRequestOpen(false)} disabled={submitting}>
+            <Button variant="outline" onClick={() => setRequestOpen(false)} disabled={submit.isBusy}>
               Cancel
             </Button>
-            <Button onClick={handleSubmit} isLoading={submitting}>
+            <Button onClick={handleSubmit} isLoading={submit.isBusy}>
               Submit request
             </Button>
           </>
@@ -215,7 +200,7 @@ export function SupplierAccessCard() {
               onChange={(e) => setForm({ ...form, vatNumber: e.target.value })}
             />
           </FieldWrapper>
-          <ErrorText>{formError}</ErrorText>
+          <ErrorText>{submit.error}</ErrorText>
         </div>
       </Modal>
     </>

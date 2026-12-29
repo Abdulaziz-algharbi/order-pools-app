@@ -4,14 +4,13 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminOffersPage } from "@/pages/admin/AdminOffersPage";
 import { AdminOffersHistoryPage } from "@/pages/admin/AdminOffersHistoryPage";
-import { approveOffer, getUserById, listOffers, listOffersPage, reviewOffer } from "@/services/api";
+import { approveOffer, listOffers, listOffersPage, reviewOffer } from "@/services/api";
 import { ApiError } from "@/lib/http";
 import type { ProductOffer } from "@/types/domain";
 
 vi.mock("@/services/api", () => ({
   listOffers: vi.fn(),
   listOffersPage: vi.fn(),
-  getUserById: vi.fn(),
   approveOffer: vi.fn(),
   reviewOffer: vi.fn(),
 }));
@@ -23,7 +22,6 @@ const mockedListOffersPage = vi.mocked(listOffersPage);
 function historyPage(items: ProductOffer[], page = 1, pageCount = 1) {
   return { items, total: items.length, page, pageCount };
 }
-const mockedGetUser = vi.mocked(getUserById);
 
 const image = (name: string) => ({ publicId: `orderpools/dev/offers/s1/${name}`, version: 1 });
 
@@ -31,6 +29,7 @@ function makeOffer(overrides: Partial<ProductOffer> = {}): ProductOffer {
   return {
     _id: "offer-1",
     user_ref: "s1",
+    companyName: "Date Farms",
     name: "Dates 5kg",
     description: "Khalas dates",
     brand: null,
@@ -47,7 +46,6 @@ function makeOffer(overrides: Partial<ProductOffer> = {}): ProductOffer {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockedGetUser.mockResolvedValue({ _id: "s1", companyName: "Date Farms" } as never);
 });
 
 function renderPage(Page: () => React.JSX.Element, url = "/") {

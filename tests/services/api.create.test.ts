@@ -24,15 +24,11 @@ describe("services/api — what a create returns", () => {
     expect(mockedRequest).toHaveBeenCalledWith(path, expect.objectContaining({ method: "POST" }));
   });
 
-  it("/users: gives the new supplier the address created first", async () => {
-    mockedRequest
-      .mockResolvedValueOnce({ message: "Created", data: { _id: "address-1" } })
-      .mockResolvedValueOnce({ message: "Created", data: { _id: "user-1" } });
-
-    expect(await api.createSupplierAccount({ address: {} } as never)).toEqual({ _id: "user-1" });
+  it("/users: makes a supplier, with the address saved first", async () => {
+    expect(await api.createSupplierAccount({ addresses: ["address-1"] } as never)).toEqual({ _id: "new-1" });
     expect(mockedRequest).toHaveBeenLastCalledWith("/users", {
       method: "POST",
-      body: expect.objectContaining({ addresses: ["address-1"] }),
+      body: { addresses: ["address-1"], roles: ["SUPPLIER"] },
     });
   });
 });

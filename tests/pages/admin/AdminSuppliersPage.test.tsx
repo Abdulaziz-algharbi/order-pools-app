@@ -6,16 +6,16 @@ import { AdminSuppliersPage } from "@/pages/admin/AdminSuppliersPage";
 import * as api from "@/services/api";
 import { ApiError } from "@/lib/http";
 import type { AppUser, SupplierRemoveRequest, SupplierRequest } from "@/types/domain";
+import { pageOf } from "../../fixtures/paged";
 
 vi.mock("@/services/api", () => ({
   createSupplierAccount: vi.fn(),
   decideSupplierRemoveRequest: vi.fn(),
   decideSupplierRequest: vi.fn(),
   deleteUser: vi.fn(),
-  getUserById: vi.fn(),
   listSupplierRemoveRequests: vi.fn(),
   listSupplierRequests: vi.fn(),
-  listSuppliers: vi.fn(),
+  listUsersPage: vi.fn(),
 }));
 
 const mockedApi = vi.mocked(api);
@@ -23,6 +23,7 @@ const mockedApi = vi.mocked(api);
 const pendingRequest: SupplierRequest = {
   _id: "req-1",
   user_ref: "retailer-1",
+  companyName: "Said Trading",
   description: "We import basmati rice by the container.",
   commercialRegistration: "1234567",
   vatNumber: "OM1100012345",
@@ -32,17 +33,11 @@ const pendingRequest: SupplierRequest = {
   updatedAt: "2026-09-20T00:00:00.000Z",
 };
 
-const requester = {
-  _id: "retailer-1",
-  companyName: "Said Trading",
-} as AppUser;
-
 beforeEach(() => {
   vi.resetAllMocks();
-  mockedApi.listSuppliers.mockResolvedValue([]);
+  mockedApi.listUsersPage.mockResolvedValue(pageOf([]));
   mockedApi.listSupplierRemoveRequests.mockResolvedValue([]);
   mockedApi.listSupplierRequests.mockResolvedValue([pendingRequest]);
-  mockedApi.getUserById.mockResolvedValue(requester);
 });
 
 async function renderPage(url = "/admin/suppliers") {
@@ -148,7 +143,7 @@ describe("AdminSuppliersPage — reviewing supplier requests", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     expect(mockedApi.decideSupplierRequest).toHaveBeenCalledWith("req-1", { status: "APPROVED" });
-    await waitFor(() => expect(mockedApi.listSuppliers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockedApi.listUsersPage).toHaveBeenCalledTimes(2));
     expect(mockedApi.listSupplierRequests).toHaveBeenCalledTimes(2);
   });
 
@@ -195,9 +190,9 @@ describe("AdminSuppliersPage — removing a supplier", () => {
   const refusal = "This account can't be removed while it supplies unfinished pools: Rice (OPEN)";
 
   const askToDelete = async () => {
-    mockedApi.listSuppliers.mockResolvedValue([
+    mockedApi.listUsersPage.mockResolvedValue(pageOf([
       { _id: "supplier-1", companyName: "Rice Co", firstName: "A", lastName: "B", email: "a@b.co", createdAt: "2026-09-20T00:00:00.000Z" } as AppUser,
-    ]);
+    ]));
     await renderPage();
     await userEvent.click((await screen.findAllByRole("button", { name: "Delete Rice Co" }))[0]);
     return screen.getByRole("dialog");
@@ -229,7 +224,7 @@ describe("AdminSuppliersPage — removing a supplier", () => {
   it("says why a removal request could not be approved, and keeps it listed", async () => {
     mockedApi.listSupplierRequests.mockResolvedValue([]);
     mockedApi.listSupplierRemoveRequests.mockResolvedValue([
-      { _id: "remove-1", user_ref: "retailer-1", reason: "Closing", status: "PENDING", createdAt: "2026-09-20T00:00:00.000Z" } as SupplierRemoveRequest,
+      { _id: "remove-1", user_ref: "retailer-1", companyName: "Said Trading", reason: "Closing", status: "PENDING", createdAt: "2026-09-20T00:00:00.000Z" } as SupplierRemoveRequest,
     ]);
     mockedApi.decideSupplierRemoveRequest.mockRejectedValue(new ApiError(refusal, 409));
     await renderPage();

@@ -1,9 +1,8 @@
 /**
  * Thin axios wrapper around the backend API. Callers get back whatever
- * JSON body the endpoint sent — response envelopes are NOT uniform across
- * the backend (`{message,data}` vs a raw document vs `{user}`, see
- * order-pools-backend docs) — so unwrapping the right shape is each
- * `services/api/` function's job, not this layer's.
+ * JSON body the endpoint sent; taking what's inside (`{message,data}`, or
+ * `{user}` for /auth/me) is each `services/api/` function's job, not this
+ * layer's.
  *
  * Auth is entirely cookie-based (httpOnly access/refresh tokens set by the
  * backend, see order-pools-backend/src/utils/cookies.util.ts) — this

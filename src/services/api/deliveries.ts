@@ -2,8 +2,16 @@ import { request } from "@/lib/http";
 import { panelScope, type Envelope, create, getAll } from "./shared";
 import type { Delivery, DeliveryStatus } from "@/types/domain";
 
-export async function listDeliveries(): Promise<Delivery[]> {
-  return getAll<Delivery>("/deliveries", panelScope());
+export interface DeliveryFilter {
+  /** That pool's delivery: one, or none yet. */
+  poolId?: string;
+}
+
+export async function listDeliveries(filter?: DeliveryFilter): Promise<Delivery[]> {
+  return getAll<Delivery>("/deliveries", {
+    ...panelScope(),
+    ...(filter?.poolId ? { pool_ref: filter.poolId } : {}),
+  });
 }
 
 // ADMIN only. A pool must have already reached its target (TARGET_REACHED)

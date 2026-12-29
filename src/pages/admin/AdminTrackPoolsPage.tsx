@@ -65,7 +65,7 @@ export function AdminTrackPoolsPage() {
                     <h3 className="font-heading text-base font-semibold text-primary">{pool.productName}</h3>
                     {delivery && (
                       <p className="mt-1 text-sm text-slate-500">
-                        Delivery status: <span className="font-medium text-primary">{delivery.deliveryStatus}</span>
+                        Delivery status: <StatusBadge status={delivery.deliveryStatus} domain="delivery" />
                       </p>
                     )}
                   </div>

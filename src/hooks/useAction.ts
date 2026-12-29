@@ -34,6 +34,8 @@ export function useAction<Input = void, Result = unknown>(
     isBusy: mutation.isPending,
     /** What it's running for, to show the spinner on the right row. */
     busyWith: mutation.isPending ? mutation.variables : undefined,
+    /** The error itself, for a form that shows parts of it on its fields. */
+    cause: mutation.error,
     error: refusal ?? (mutation.error ? apiErrorMessage(mutation.error, failed) : null),
   };
 }

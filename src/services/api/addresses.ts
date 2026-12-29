@@ -6,7 +6,8 @@ export interface CreateAddressInput {
   location: string;
   region: string;
   city: string;
-  street?: string;
+  /** null, when editing, removes it. */
+  street?: string | null;
 }
 
 export async function listMyAddresses(): Promise<Address[]> {
@@ -36,8 +37,7 @@ export async function deleteAddress(id: string): Promise<void> {
 
 // Unauthenticated on purpose — mirrors how a brand-new account creates its
 // first address before it has a token (see AuthController.register). Used
-// by register() (via SignupPage) and createSupplierAccount() below, both
-// of which need an address id before a user/token exists to own it.
+// through useAccountAddress, which gives it to the account made next.
 export async function createUnlinkedAddress(input: CreateAddressInput): Promise<Address> {
   return create<Address>("/addresses", { body: input, auth: false });
 }

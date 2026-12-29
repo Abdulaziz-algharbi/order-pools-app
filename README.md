@@ -6,7 +6,7 @@ See [`docs/project-scope.md`](docs/project-scope.md) for the full product scope,
 
 ## Status
 
-This is a real client against a real backend, [`order-pools-backend`](../order-pools-backend) (a sibling repo). `src/services/api.ts` is the typed API client every page/component calls through; there is no mock or in-memory data.
+This is a real client against a real backend, [`order-pools-backend`](../order-pools-backend) (a sibling repo). `src/services/api/` is the typed API client every page/component calls through; there is no mock or in-memory data.
 
 ## Getting started
 
@@ -42,7 +42,7 @@ src/
     retailer/  supplier/  admin/  shared/  auth/
   routes/      router config and role-based route guards
   context/     auth context
-  services/    API client (src/services/api.ts) against the real backend
+  services/    API client (src/services/api/) against the real backend
   lib/         fetch wrapper, token storage, and other low-level helpers
   types/       domain types (Pool, SupplierOffer, Complaint, ...)
   config/      per-role navigation config

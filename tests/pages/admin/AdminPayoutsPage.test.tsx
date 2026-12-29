@@ -1,13 +1,15 @@
 import { render, screen, waitFor, within } from "../../render";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminPayoutsPage } from "@/pages/admin/AdminPayoutsPage";
-import { listPayouts, listPools, recordPayout } from "@/services/api";
+import { listPayouts, listPayoutsPage, recordPayout } from "@/services/api";
 import type { SupplierPayout, SupplierPayoutStatus } from "@/types/domain";
+import { pageOf } from "../../fixtures/paged";
 
 vi.mock("@/services/api", () => ({
   listPayouts: vi.fn(),
-  listPools: vi.fn(),
+  listPayoutsPage: vi.fn(),
   recordPayout: vi.fn(),
 }));
 
@@ -15,6 +17,7 @@ const payout = (status: SupplierPayoutStatus, transactionReference: string | nul
   ({
     _id: "payout-1",
     pool_ref: "pool-1",
+    productName: "Basmati Rice 25kg",
     amount: 40,
     status,
     transactionReference,
@@ -25,7 +28,12 @@ const payout = (status: SupplierPayoutStatus, transactionReference: string | nul
 
 async function openRecord(p: SupplierPayout) {
   vi.mocked(listPayouts).mockResolvedValue([p]);
-  render(<AdminPayoutsPage />);
+  vi.mocked(listPayoutsPage).mockResolvedValue(pageOf([]));
+  render(
+    <MemoryRouter>
+      <AdminPayoutsPage />
+    </MemoryRouter>,
+  );
   await userEvent.click((await screen.findAllByRole("button", { name: "Record" }))[0]);
   return screen.getByRole("dialog");
 }
@@ -33,7 +41,6 @@ const save = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole("
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(listPools).mockResolvedValue([]);
   vi.mocked(recordPayout).mockResolvedValue(payout("COMPLETED"));
 });
 
