@@ -16,11 +16,4 @@ describe("poolQuantities", () => {
       awaitingPayment: 0,
     });
   });
-
-  it("falls back to counting every reservation as collected on a legacy pool without paidQuantity", () => {
-    expect(poolQuantities({ targetQuantity: 100, currentQuantity: 30 })).toEqual({
-      paid: 70,
-      awaitingPayment: 0,
-    });
-  });
 });

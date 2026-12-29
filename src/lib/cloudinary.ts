@@ -9,7 +9,7 @@
  * talks to Cloudinary directly with its own axios instance, without the
  * API client's cookies or CSRF header, which must never reach a third
  * party. Pages don't call `uploadToCloudinary` themselves — they use
- * `uploadImage()` from `services/api.ts`, which gets the signature first.
+ * `uploadImage()` from `services/api/`, which gets the signature first.
  */
 import axios from "axios";
 import { ApiError } from "@/lib/http";

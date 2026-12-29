@@ -67,13 +67,13 @@ describe("AdminSuppliersPage — reviewing supplier requests", () => {
     expect(screen.getByText("OM1100012345")).toBeInTheDocument();
   });
 
-  it("marks identifiers missing from a request filed before they were collected", async () => {
+  it("says so when no VAT number was given (it is optional)", async () => {
     mockedApi.listSupplierRequests.mockResolvedValue([
-      { ...pendingRequest, commercialRegistration: null, vatNumber: null },
+      { ...pendingRequest, vatNumber: null },
     ]);
     await renderPage();
 
-    expect(screen.getAllByText("Not provided")).toHaveLength(2);
+    expect(screen.getByText("Not provided")).toBeInTheDocument();
   });
 
   it("rejects with the admin's note so the retailer knows what to change", async () => {

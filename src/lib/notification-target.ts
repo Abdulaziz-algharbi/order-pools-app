@@ -5,9 +5,8 @@
  *
  * Keyed by every NotificationType (TypeScript refuses a type with no
  * entry), each entry names the resource type it expects and, per panel,
- * the page for that resource. A panel with no page, a missing resource
- * (an admin's free-form notice, or one created before resources existed)
- * or an unexpected resource type all mean "nothing to open": the
+ * the page for that resource. A panel with no page, no resource
+ * (an admin's free-form notice) or an unexpected resource type all mean "nothing to open": the
  * notification is just marked read.
  *
  * The query parameters (?pool=, ?offer=, ?request=, ?payment=) tell the page which

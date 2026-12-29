@@ -1,6 +1,7 @@
 import type { Payment, Pool, PoolParticipant } from "@/types/domain";
 
 export function makePool(overrides: Partial<Pool> = {}): Pool {
+  const { targetQuantity = 100, currentQuantity = 40 } = overrides;
   return {
     _id: "pool-1",
     productoffer_ref: "offer-1",
@@ -9,8 +10,10 @@ export function makePool(overrides: Partial<Pool> = {}): Pool {
     productImages: [],
     unit: "BOX",
     supplierName: "Gulf Foods",
-    targetQuantity: 100,
-    currentQuantity: 40,
+    targetQuantity,
+    currentQuantity,
+    // Everything reserved is paid, unless a test says otherwise.
+    paidQuantity: targetQuantity - currentQuantity,
     minimumContribution: 5,
     minimumContributionPrice: 60,
     startDate: "2026-09-01T00:00:00.000Z",

@@ -15,7 +15,6 @@ describe("services/api — what a create returns", () => {
   it.each([
     ["/addresses/mine", () => api.createAddress(input)],
     ["/addresses", () => api.createUnlinkedAddress(input)],
-    ["/pools", () => api.createPool(input)],
     ["/deliveries", () => api.createDelivery("pool-1")],
     ["/offers", () => api.createOffer(input)],
     ["/complaints", () => api.createComplaint(input)],

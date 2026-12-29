@@ -9,7 +9,7 @@ import type {
   NotificationType,
 } from "@/types/domain";
 
-function notification(type: NotificationType, resource: NotificationResource | null | undefined): AppNotification {
+function notification(type: NotificationType, resource: NotificationResource | null): AppNotification {
   return {
     _id: "n1",
     recipients: [],
@@ -78,8 +78,7 @@ describe("notificationTarget", () => {
   );
 
   it.each([
-    ["no resource", undefined],
-    ["a null resource", null],
+    ["no resource", null],
   ])("opens nothing for a notification with %s", (_label, resource) => {
     expect(notificationTarget(notification("PAYMENT_COMPLETED", resource), "retailer")).toBeNull();
   });

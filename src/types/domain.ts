@@ -65,6 +65,8 @@ export interface AppUser {
    *  creating an offer are refused by the backend until it's `true`. */
   isVerified: boolean;
   status?: UserStatus;
+  /** Set once the account was removed: the record stays for its payments and joins. */
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -139,8 +141,8 @@ export interface Pool {
   targetQuantity: number;
   /** Quantity still open to join — reserved (not necessarily paid) quantity is already taken out. */
   currentQuantity: number;
-  /** Quantity actually paid for. The pool only reaches TARGET_REACHED once this covers targetQuantity. Absent on legacy pools. */
-  paidQuantity?: number;
+  /** Quantity actually paid for. The pool only reaches TARGET_REACHED once this covers targetQuantity. */
+  paidQuantity: number;
   /** Joins come in lots of this many units (the last joiner also takes any leftover). */
   minimumContribution: number;
   /** OMR per lot of `minimumContribution` units. Locked once the pool exists. */
@@ -239,8 +241,8 @@ export interface SupplierRequest {
   _id: string;
   user_ref: string;
   description: string;
-  /** Null only on requests filed before these were collected. Copied onto the user's profile on approval. */
-  commercialRegistration: string | null;
+  /** Both are copied onto the user's profile on approval. */
+  commercialRegistration: string;
   vatNumber: string | null;
   status: ReviewRequestStatus;
   adminComment?: string | null;
@@ -267,12 +269,14 @@ export interface Delivery {
   deliveryStatus: DeliveryStatus;
   /** null until delivered. */
   deliveredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type ComplaintPriority = "LOW" | "MEDIUM" | "HIGH";
 export type ComplaintStatus = "OPEN" | "UNDER REVIEW" | "RESOLVED";
 
-/** No timestamps on this resource server-side (no `createdAt`/`updatedAt`), and no DELETE route exists for it. */
+/** The backend keeps no timestamps for these. */
 export interface Complaint {
   _id: string;
   creator_ref: string;
@@ -338,9 +342,8 @@ export interface AppNotification {
   type: NotificationType;
   title: string;
   message: string;
-  /** null (or absent, on notifications created before it existed) when
-   *  there's nothing to open. */
-  resource?: NotificationResource | null;
+  /** null when there's nothing to open. */
+  resource: NotificationResource | null;
   priority: NotificationPriority;
   createdAt: string;
   updatedAt: string;

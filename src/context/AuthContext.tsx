@@ -36,7 +36,7 @@ interface AuthContextValue {
   updateProfile: (patch: UpdateProfileInput) => Promise<AppUser>;
   /** Returns whether the account was actually deleted (RETAILER) vs. a
    *  removal request was filed instead (SUPPLIER) — see removeAccount()
-   *  in services/api.ts. Clears the session locally only when deleted. */
+   *  in services/api/. Clears the session locally only when deleted. */
   removeAccount: (reason: string) => Promise<{ deleted: boolean }>;
 }
 

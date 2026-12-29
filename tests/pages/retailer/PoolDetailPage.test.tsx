@@ -29,6 +29,7 @@ const openPool: Pool = {
   supplierName: "Gulf Foods",
   targetQuantity: 100,
   currentQuantity: 40,
+  paidQuantity: 60,
   minimumContribution: 5,
   minimumContributionPrice: 60,
   startDate: "2026-09-01T00:00:00.000Z",

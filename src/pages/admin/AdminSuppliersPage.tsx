@@ -295,7 +295,7 @@ export function AdminSuppliersPage() {
                     <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs">
                       <div>
                         <dt className="inline text-slate-400">CR: </dt>
-                        <dd className="inline font-medium text-primary">{req.commercialRegistration ?? "Not provided"}</dd>
+                        <dd className="inline font-medium text-primary">{req.commercialRegistration}</dd>
                       </div>
                       <div>
                         <dt className="inline text-slate-400">VAT: </dt>

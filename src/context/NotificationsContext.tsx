@@ -46,7 +46,7 @@ const NotificationsContext = createContext<NotificationsContextValue | undefined
  * notifications page and the dashboards — so marking one read anywhere
  * updates the rest. Mounted inside AppShell, which is keyed by panel, so a
  * panel switch starts a fresh inbox for that panel (the API scopes every
- * call to it, see panelScope() in services/api.ts).
+ * call to it, see panelScope() in services/api/shared.ts).
  *
  * Kept current by checking the unread count every NOTIFICATIONS_POLL_MS
  * while the tab is visible, and when the tab or window regains focus; the

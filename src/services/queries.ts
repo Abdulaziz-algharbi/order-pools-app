@@ -4,7 +4,7 @@
  * request and one copy of the answer.
  *
  * A key holds everything the answer depends on, the panel included where
- * the API narrows to it (panelScope() in services/api.ts).
+ * the API narrows to it (panelScope() in services/api/shared.ts).
  */
 import { queryOptions } from "@tanstack/react-query";
 import { activePanel } from "@/lib/panel";
